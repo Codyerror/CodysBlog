@@ -1,0 +1,170 @@
+---
+title: "Git 远程协作与提交规范：把团队流程跑顺"
+date: "2026-12-24"
+summary: "从克隆到推送、远程分支与跟踪关系、Pull Request 流程、冲突处理，到提交信息格式、常用别名和几个日常好习惯。"
+tags: ["Git", "协作", "GitHub", "提交规范", "教程"]
+locale: "zh-CN"
+---
+
+## 一、一次完整的协作流程
+
+假设团队托管的仓库在 GitHub 上，主分支叫 `main`，常见的流程是：先克隆到本地，从最新 `main` 切出自己的功能分支，开发提交后推送，再发起 Pull Request 等审查合并。
+
+```bash
+git clone git@github.com:team/project.git
+cd project
+git switch -c feature/user-avatar
+# 编辑文件
+git add src/avatar.tsx
+git commit -m "feat(profile): 支持上传用户头像"
+git push -u origin feature/user-avatar
+```
+
+推送后终端会返回一个创建 Pull Request 的链接。在网页上填好标题、说明、关联的 issue，指定 reviewer。审查过程中可能收到修改意见，继续在同一个分支上提交并推送即可，PR 会自动更新：
+
+```bash
+git add src/avatar.tsx
+git commit -m "fix(profile): 调整头像裁剪边界"
+git push
+```
+
+审查通过后由有权限的人合并，合并方式通常有 `merge commit`、`squash merge`、`rebase and merge` 三种。团队里选哪一种事先统一下来，分支历史会干净很多。
+
+## 二、远程分支与跟踪关系
+
+远程仓库有独立的命名空间，本地分支不会自动对应过去，需要跟踪关系来衔接：
+
+```bash
+git remote -v                      # 查看远程地址
+git branch -vv                     # 查看本地分支及跟踪的远程分支
+git branch -u origin/main          # 给当前分支设置上游
+git push -u origin feature/avatar  # 首次推送时顺便设置
+```
+
+`-u` 或 `--set-upstream-to` 设置之后，`git push`、`git pull`、`git status` 就知道该和谁比对。如果仓库里新出现了别人推上去的分支，本地直接切过去即可自动建立跟踪：
+
+```bash
+git fetch origin
+git switch feature/payment
+```
+
+清理远端已不存在的分支：
+
+```bash
+git remote prune origin
+git fetch --prune
+```
+
+还有一个常见需求是保留本地修改，同时拉取远端最新代码：
+
+```bash
+git pull --rebase origin main
+```
+
+`git pull` 默认是 `fetch` 加 `merge`，会产生合并提交；`--rebase` 相当于 `fetch` 后把本地提交重放到远端提交之后，历史是一条直线。可以设成全局默认：`git config --global pull.rebase true`。本地有未提交修改时，先提交或者 `git stash`，再拉取。
+
+## 三、冲突处理与多人同时改动
+
+两个人改了同一个地方就会冲突。拉取、合并、变基、cherry-pick 都可能进入冲突状态，处理流程一致：
+
+```bash
+git status                 # 看哪些文件冲突
+# 打开文件，手工编辑冲突区块
+git add <file>             # 标记已解决
+git commit                 # 合并或拉取产生的冲突
+git rebase --continue      # 变基产生的冲突
+git cherry-pick --continue # cherry-pick 产生的冲突
+```
+
+不想继续时用对应命令终止：`git merge --abort`、`git rebase --abort`、`git cherry-pick --abort`。
+
+选边的时候，尽量读完冲突两边的上下文，不要机械地“全部采用当前分支”。尤其注意冲突标记行一定要删除干净，否则文件里会残留 `<<<<<<<` 这类字符，构建可能不会报错，但运行结果诡异。
+
+想提前看冲突风险，可以在合并前对比一下双方改动：
+
+```bash
+git diff main...feature/avatar -- src/
+```
+
+三点语法表示从共同祖先到当前分支的改动，能看出这个分支到底动了哪些地方。
+
+## 四、提交信息的写法
+
+提交信息是给未来的自己和同事看的，格式清晰比写得漂亮更重要。常见的是 Conventional Commits 形式：
+
+```text
+<类型>(<范围>): <简短说明>
+
+<可选正文：说明为什么改，而不是改了什么>
+<可选脚注：关联 issue 或标注破坏性改动>
+```
+
+常见类型和含义：
+
+| 类型 | 含义 | 示例 |
+| --- | --- | --- |
+| `feat` | 新功能 | `feat(search): 支持按标签筛选` |
+| `fix` | 修 bug | `fix(avatar): 修复裁剪后图片变形` |
+| `docs` | 文档 | `docs: 补充本地开发环境说明` |
+| `refactor` | 重构，不改变行为 | `refactor(api): 抽取请求封装` |
+| `test` | 测试 | `test(auth): 补充登录失败用例` |
+| `chore` | 构建、依赖、杂项 | `chore: 升级 next 到 14.2.35` |
+| `style` | 格式，不影响逻辑 | `style: 统一缩进` |
+| `perf` | 性能优化 | `perf(list): 减少重复渲染` |
+
+几条实用原则：
+
+- 标题控制在一行五十个字符左右，多用祈使语气，写“添加”不写“添加了”或“正在添加”。
+- 一次提交只做一件事，修 bug 和改格式分开提交，回滚时才能只撤一半。
+- 正文里写清“为什么”和“这样做的取舍”，代码本身已经能说明“改了什么”。
+- 破坏性改动在类型后面加 `!`，或者脚注里写 `BREAKING CHANGE:`，合并时提醒所有人。
+
+关联 issue 可以在正文里写 `Closes #42` 或 `Fixes #42`，PR 合并时对应 issue 会自动关闭。
+
+## 五、常用别名与配置
+
+把常用长命令缩成短别名：
+
+```bash
+git config --global alias.st status
+git config --global alias.co "checkout"
+git config --global alias.sw switch
+git config --global alias.lg "log --oneline --graph --decorate --all"
+git config --global alias.last "log -1 HEAD --stat"
+git config --global alias.unstage "restore --staged --"
+```
+
+之后 `git lg` 看全部分支图，`git last` 看最近一次提交的改动文件，`git unstage <file>` 把文件从暂存区拿出来。
+
+另外几个值得设置的全局配置：
+
+```bash
+git config --global pull.rebase true       # 拉取默认用 rebase
+git config --global fetch.prune true       # fetch 时自动清理远端已删分支
+git config --global rebase.autosquash true # 交互式变基自动应用 squash!/fixup!
+git config --global diff.colorMoved zebra  # 颜色区分移动过的代码块
+git config --global core.autocrlf input    # Windows 上统一换行，macOS 上可忽略
+```
+
+## 六、把流程跑顺的日常习惯
+
+- 开工前先 `git fetch`，自己的分支及时跟上 `main` 的最新提交，减少最后合并时的大冲突。
+- 功能分支周期短，一次只做一件事，改完尽快合并，分支放得越久冲突越多。
+- 推送前本地跑一遍测试和 lint，别让 CI 替你发现明显错误。
+- 推送前用 `git status` 和 `git diff --staged` 检查一遍，确认没有把 `.env`、调试输出、临时文件带上。
+- 提交前先 `git pull --rebase`，把自己的提交放到最新代码后面，历史整洁也减少合并冲突。
+- 自己的分支用 `git push --force-with-lease` 代替 `git push --force`，它在远端被别人更新过时会拒绝推送，避免覆盖别人的提交。
+- 不熟悉的人不要在 `main` 上直接提交，所有改动都走分支和 PR，出错时好回退、好审查。
+
+## 七、常见问题速查
+
+| 遇到的状况 | 处理方式 |
+| --- | --- |
+| 推送被拒，提示先拉取 | `git pull --rebase` 后再 `git push` |
+| 拉取后想取消这次合并 | `git merge --abort` 或 `git rebase --abort` |
+| 误把提交推到了 `main`（仓库有保护时会直接拒绝） | 本地 `git switch -c feature/xxx`，再 `git reset --hard origin/main` |
+| 想撤销自己刚推的提交 | `git revert <hash>`，再推送 |
+| 拉取后本地分支不见了 | `git reflog` 找哈希，重建分支 |
+| 合并后想回退整个 PR | 对合并提交做 `git revert -m 1 <merge-hash>` |
+
+远程协作用到的命令就那几条，真正拉开差距的是流程稳定：分支短、提交清楚、合并前同步、推送前自检。把这四件事做成习惯，团队协作会顺畅得多。

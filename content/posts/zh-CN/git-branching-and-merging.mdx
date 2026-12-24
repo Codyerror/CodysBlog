@@ -1,0 +1,170 @@
+---
+title: "Git 分支与合并：把并行开发理清楚"
+date: "2026-12-22"
+summary: "从分支指针讲起，梳理创建切换分支、合并与快进、冲突解决、变基与交互式整理提交、cherry-pick 和分支清理的完整用法。"
+tags: ["Git", "分支", "合并", "变基", "教程"]
+locale: "zh-CN"
+---
+
+## 一、分支本质上是一个指针
+
+Git 的分支轻得让人意外：它只是一个指向某次提交的指针，创建分支就是写一个存着哈希值的文件，所以创建和切换几乎瞬间完成。提交时，Git 把当前分支指针往前移动，同时移动一个叫 `HEAD` 的指针，它记录你现在站在哪个分支上。
+
+```bash
+git branch                  # 列出本地分支
+git branch -a               # 连远程分支一起列出
+git branch -v               # 显示每个分支指向的提交
+git switch feature/login    # 切换到已有分支
+git switch -c feature/login # 新建并切换
+git checkout -b feature/login  # 旧写法，效果相同
+```
+
+现在 `git branch` 会在 `feature/login` 前面打个星号。在 `feature/login` 上提交，它自己往前走，`main` 留在原地；切回 `main`，工作区的文件会自动变成 `main` 指向的状态。可以随时用 `git log --oneline --graph --decorate --all` 看清各个分支的位置。
+
+## 二、合并的两种形态
+
+把分支合回来之前，先切到接收方，再执行合并：
+
+```bash
+git switch main
+git merge feature/login
+```
+
+如果 `main` 从分支分出去之后没有新的提交，Git 会把 `main` 指针直接挪到分支的最新提交，这叫快进合并，历史保持一条直线。如果两边都有新提交，Git 会找到共同的祖先，把两条线的改动合在一起，生成一个新的合并提交，这叫三方合并。
+
+不想丢失“这里曾经有一个功能分支”的信息，可以强制生成合并提交：
+
+```bash
+git merge --no-ff feature/login -m "merge: 合并登录功能"
+git log --oneline --graph
+```
+
+反过来，如果这次合并暂时不想继续，或者发现合错了方向：
+
+```bash
+git merge --abort
+```
+
+只在合并产生冲突、还没提交时有效，它会尽量把工作区恢复成合并前的样子。
+
+## 三、冲突怎么解
+
+两边改了同一个文件的同一行，或者一边删除一边修改，Git 无法判断听谁的，就会停下来报冲突。`git status` 里会把这些文件列在 `both modified` 下面，打开文件会看到这样的标记：
+
+```text
+<<<<<<< HEAD
+const timeout = 3000;
+=======
+const timeout = 5000;
+>>>>>>> feature/login
+```
+
+`<<<<<<< HEAD` 到 `=======` 是当前分支的内容，`=======` 到 `>>>>>>>` 是合进来的分支的内容。处理步骤很固定：
+
+1. 和写这两段代码的人确认要保留哪个值，或者改成一个新的值。
+2. 手动编辑文件，删掉 `<<<<<<<`、`=======`、`>>>>>>>` 三行标记。
+3. 把解决好的文件加入暂存区：`git add <file>`。
+4. 全部冲突解决后执行 `git commit`，编辑器和提交信息已经准备好了。
+
+中途想放弃，执行 `git merge --abort` 回到合并之前的状态。VS Code 和大多数 IDE 都提供了“采用当前更改”“采用传入更改”“保留双方”的按钮，但最后还是建议打开文件读一遍，确认语法和逻辑都完整。
+
+## 四、变基：换一种整理历史的方式
+
+合并会把两条线合成一条，变基则把一串提交摘下来，逐个接到另一个提交后面：
+
+```bash
+git switch feature/login
+git rebase main
+```
+
+如果 `main` 在这段时间有更新，变基后的历史依然是一条直线，看起来像功能就是基于最新的 `main` 写的，回看和排查都更清爽。代价是提交哈希全都变了。
+
+变基过程中也可能冲突，处理方式和合并类似，只是命令不同：
+
+```bash
+git add <file>
+git rebase --continue
+git rebase --abort
+git rebase --skip
+```
+
+`--skip` 会丢弃引起冲突的那一个提交，用得少，执行前想清楚。已经推送到公共仓库的分支尽量别变基，否则别人的本地历史会和远端对不上，强行推送还会覆盖协作记录。个人分支、还没合进主干的分支，随便整理。
+
+### 交互式变基：整理提交
+
+写完一个功能往往留下“修个拼写”“再改一下”“临时保存”这类碎提交。交互式变基可以把它们整理干净：
+
+```bash
+git rebase -i HEAD~3
+```
+
+编辑器会列出最近三个提交，每行前面有 `pick` 等指令：
+
+```text
+pick 1a2b3c4 feat: 添加登录表单
+pick 5d6e7f8 fix: 修正表单校验
+pick 9a0b1c2 wip
+
+# 指令：
+# p, pick   保留这个提交
+# r, reword 保留内容，修改提交信息
+# s, squash 合并到前一个提交，保留两边信息
+# f, fixup  合并到前一个提交，丢弃这条信息
+# d, drop   删除这个提交
+```
+
+把后两行的 `pick` 改成 `fixup`，保存退出，三个提交就会合成一个干净的 `feat: 添加登录表单`。`reword` 用来改提交说明，`drop` 直接删掉某个提交，行的顺序也能调整。这样整理完再提 Pull Request，reviewer 看到的是一组逻辑清晰的提交。
+
+## 五、挑一个提交：cherry-pick
+
+有时只想把别的分支上的某一个提交拿过来，不想合整个分支，比如从修复分支上摘一个 bugfix 到发布分支：
+
+```bash
+git switch release
+git cherry-pick 4f2a1c9
+git cherry-pick 4f2a1c9..8b7d3e2   # 挑一段连续提交，不含前一个
+```
+
+加上 `-x` 会在提交信息里追加一行指向原提交的说明，便于以后追溯。如果挑过来的代码和当前分支冲突，解决后 `git add`，再执行 `git cherry-pick --continue`；想放弃则 `git cherry-pick --abort`。
+
+## 六、分支的清理
+
+分支合并完就可以删掉，避免仓库里堆满过期的分支：
+
+```bash
+git branch -d feature/login        # 已合并的分支
+git branch -D feature/login        # 强制删除，会丢掉未合并的提交
+git push origin --delete feature/login   # 删除远端分支
+git fetch --prune                   # 清理远端已删除的本地追踪记录
+```
+
+`-d` 只删除已经合并进当前分支的分支，删不掉说明还有提交没合进来，这时先确认是不是漏了。`-D` 要谨慎，删之前可以用 `git log main..feature/login --oneline` 看看这个分支上还有什么提交。远端分支删掉后，本地 `git branch -a` 可能还残留 `remotes/origin/feature/login`，执行 `git fetch --prune` 或者配置 `git config --global fetch.prune true` 就能自动清掉。
+
+## 七、团队里怎么选
+
+可以记住一个简单的划分：
+
+| 场景 | 选择 | 原因 |
+| --- | --- | --- |
+| 功能分支合进主干 | 团队内部约定即可，很多人用 `merge --no-ff` | 保留分支存在的记录，好回退 |
+| 个人分支追主干最新代码 | `rebase` | 历史成一条直线，冲突在合并前就解决 |
+| 公共分支已经有别人拉取 | 用 `merge` | 不改写已有提交，避免别人历史错乱 |
+| 只想摘某一个提交 | `cherry-pick` | 精确拿一个提交，不带无关改动 |
+| 单个 PR 里碎提交太多 | 交互式 `rebase` 合并提交 | reviewer 看得更清楚 |
+
+一个常见的工作节奏：
+
+```bash
+git switch main
+git pull
+git switch -c feature/user-profile
+# 写代码，多次 commit
+git fetch origin
+git rebase origin/main
+git switch main
+git merge --no-ff feature/user-profile
+git push
+git branch -d feature/user-profile
+```
+
+分支名用 `feature/`、`fix/`、`docs/`、`chore/` 这样的前缀加简短描述，名字本身就是一张分类标签。每个分支只做一件事，改完就合、合完就删，历史会一直保持干净。

@@ -1,0 +1,180 @@
+---
+title: "Git 入门：从安装到第一次提交"
+date: "2026-12-21"
+summary: "面向刚接触版本控制的人，把安装配置、工作区与暂存区、提交历史、忽略文件、远程仓库这几件事按实际操作讲清楚。"
+tags: ["Git", "版本控制", "入门", "教程"]
+locale: "zh-CN"
+---
+
+## 一、Git 在管什么
+
+写代码时经常遇到两种麻烦：改了一下午，发现功能越改越乱，想回到上午还能跑的状态；或者几个人同时改同一个文件，合并时互相覆盖。Git 为这两件事准备了两套能力：它把项目每一次状态存成快照，随时可以翻回去；它也让多人对同一份代码的修改可以合并到一起。
+
+Git 是分布式版本控制系统。每个克隆下来的仓库都带着完整历史，没有网络也能提交、建分支、查日志，等有网了再把本地提交同步到远端。这一点和集中式的版本控制差别很大：在 Git 里，提交是本地动作，推送才是网络动作。
+
+## 二、安装与第一次配置
+
+先确认机器上有没有 Git：
+
+```bash
+git --version
+```
+
+没有的话，Windows 去官网下载安装包或者用 `winget install Git.Git`，macOS 用 `xcode-select --install` 或 `brew install git`，Linux 用发行版的包管理器。装完先做一次全局配置：
+
+```bash
+git config --global user.name "Cody"
+git config --global user.email "cody@example.com"
+git config --global init.defaultBranch main
+git config --global core.editor "code --wait"
+```
+
+`user.name` 和 `user.email` 会写进每一次提交，是别人在 `git log` 里看到你是谁的依据。`init.defaultBranch` 让新仓库的默认分支叫 `main`，`core.editor` 决定写提交说明和交互式变基时用哪个编辑器。
+
+查看当前配置和它来自哪个文件：
+
+```bash
+git config --list --show-origin
+```
+
+配置分三层：`--system` 对整台机器生效，`--global` 对当前用户生效，不带参数只对当前仓库生效。后者的优先级最高，适合给某个项目单独设置邮箱。
+
+## 三、三个区域和一次提交
+
+Git 的日常操作围绕三个区域展开，加上远端一共是四层：
+
+| 区域 | 放的是什么 | 对应命令 |
+| --- | --- | --- |
+| 工作区 | 你正在编辑的文件 | `git status` 里显示 modified 或 untracked |
+| 暂存区 | 下一次提交要包含的内容 | `git add` 把改动放进来 |
+| 本地仓库 | 已经提交的历史快照 | `git commit` 把暂存区存成一次提交 |
+| 远程仓库 | 托管在服务器上的副本 | `git push` 和 `git pull` 负责同步 |
+
+找空目录建一个仓库，走一遍完整流程：
+
+```bash
+mkdir git-demo && cd git-demo
+git init
+```
+
+`git init` 会在目录里生成隐藏的 `.git` 文件夹，所有历史、分支指针、配置都在里面。接下来新建文件并查看状态：
+
+```bash
+echo "# Git Demo" > README.md
+git status
+```
+
+输出里会看到 `Untracked files`，说明 README.md 还没被 Git 跟踪。把它加入暂存区，再提交：
+
+```bash
+git add README.md
+git status
+git diff --staged
+git commit -m "docs: 添加项目说明"
+```
+
+- `git add` 把文件的当前内容放进暂存区。之后再改这个文件，新改动仍在工作区，需要重新 add。
+- `git diff` 看工作区和暂存区的差异，`git diff --staged` 看暂存区里准备提交的内容。提交前扫一眼，能避免把调试代码带进去。
+- `git commit -m` 把暂存区冻结成一次提交并生成一串哈希值作为编号。不加 `-m` 会打开编辑器让你写更长的说明。
+
+提交后 `git status` 会显示 `nothing to commit, working tree clean`，说明工作区、暂存区和最新提交三者一致。
+
+## 四、忽略文件
+
+依赖目录、构建产物、本地环境变量文件不该进仓库。在项目根目录建一个 `.gitignore`，每行一个模式：
+
+```text
+# 依赖与构建产物
+node_modules/
+dist/
+.next/
+
+# 环境变量与密钥
+.env
+.env.local
+
+# 编辑器与系统文件
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+```
+
+模式末尾加 `/` 只匹配目录，`*` 匹配任意字符，`?` 匹配单个字符，行首加 `!` 表示重新纳入。几个容易踩的点：
+
+- `.gitignore` 只对尚未被跟踪的文件生效。文件如果已经 commit 过，再写进忽略规则也没用，需要先把它从索引里移除：`git rm --cached .env`，然后提交这次移除。注意文件内容仍留在历史里，密钥泄露时还要更换密钥。
+- 空目录不会被 Git 跟踪，需要占位时在里面放一个 `.gitkeep`。
+- 可以准备全局忽略文件，例如 `git config --global core.excludesFile ~/.gitignore_global`，把编辑器临时文件和系统文件统一丢进去。
+
+## 五、查看历史
+
+历史查询是 Git 里最常用的功能之一：
+
+```bash
+git log
+git log --oneline --graph --decorate --all
+git show a1b2c3d
+git diff HEAD~1 HEAD
+git log -p -- README.md
+git blame README.md
+```
+
+`git log --oneline --graph --decorate --all` 值得配成别名，它能用字符画展示分支走向和合并关系。`git show` 看某次提交改了什么，`git diff HEAD~1 HEAD` 比较最近两次提交，路径放在 `--` 后面可以把日志限制在某个文件上，`git blame` 逐行显示最后是谁改的。
+
+如果觉得原生输出太素，`git log --pretty=format:"%h %ad %s (%an)" --date=short` 可以自定义格式。也可以装一个查看图形化历史的工具，比如 `gitk`、VS Code 的 Git Graph 插件，或者更加现代的 `lazygit`。
+
+## 六、连接远程仓库
+
+先在 GitHub、Gitee 或公司自己的 Git 服务上建一个空仓库，拿到地址后把本地仓库和它关联：
+
+```bash
+git remote add origin git@github.com:your-name/git-demo.git
+git remote -v
+git push -u origin main
+```
+
+`origin` 是远程仓库的默认名字，不是关键字，可以改。`-u` 把本地 `main` 和 `origin/main` 设成跟踪关系，以后再推送直接 `git push` 即可。地址有两种：HTTPS 每次可能要输入凭据，SSH 需要提前配好密钥，长期使用更省事。
+
+从远端拿代码有两种方式：
+
+```bash
+git fetch origin
+git pull
+```
+
+`fetch` 只下载远端的更新，不动你的工作区；`pull` 相当于 `fetch` 之后再 `merge` 或 `rebase`。刚接触时推荐先 `fetch` 再 `git log origin/main` 看看别人改了什么，然后决定怎么合并。克隆别人的仓库则从第一步就是远程仓库：
+
+```bash
+git clone git@github.com:your-name/git-demo.git
+cd git-demo
+```
+
+## 七、日常节奏与速查
+
+大多数日常工作就是一条固定路线：
+
+```bash
+git status
+git add .
+git diff --staged
+git commit -m "feat: 完成登录页表单校验"
+git push
+```
+
+`git add .` 会把当前目录下的改动全部加入暂存区，图省事可以用，但提交前要用 `git status` 看一眼有没有误加的文件。
+
+| 想做的事 | 命令 |
+| --- | --- |
+| 初始化仓库 | `git init` |
+| 克隆仓库 | `git clone <url>` |
+| 查看状态 | `git status` |
+| 添加改动到暂存区 | `git add <file>` |
+| 提交 | `git commit -m "说明"` |
+| 查看历史 | `git log --oneline --graph --all` |
+| 推送 | `git push` |
+| 拉取 | `git pull` |
+| 查看远程地址 | `git remote -v` |
+
+先把这几条命令用熟，后面再学分支、合并、撤销就会顺很多。

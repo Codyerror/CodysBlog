@@ -1,0 +1,238 @@
+---
+title: "DSpark：半自回归草稿 + 置信度调度，我的的推理加速实验"
+date: "2026-12-21"
+summary: "从投机解码的演进讲到 DSpark 的半自回归结构、置信度头与硬件感知调度器，再记录我在 4 张 RTX PRO 6000D 上用 SGLang 强行打通 PP4 + DSpark、跑 ERNIE 5.5 Flash Preview 的过程和踩坑。"
+tags: ["AI Infra", "DSpark", "投机解码", "SGLang", "推理加速", "ERNIE"]
+locale: "zh-CN"
+---
+
+## 一、慢悠悠的 decode
+
+目前大模型推理主要分为两步：prefill 和 decode。先是提示词输入，prefill 一次性读取所有输入，然后输出第一个 token，并初始化 KV cache，接着再是 decode 一个一个 token 输出。当然一次性大量 prompt 的输入会导致 TTFT 比较大，但是通常最耗时的阶段还得是 decode。因为 decode 每生成一个 token，都要把前面所有 token 的 KV 读一遍，并做一次前向；像显存带宽、kernel 启动、通信这些都容易拖慢 token 生成的时间（TPOT）。而 TPOT（Time Per Output Token）就是用户体感最直接的体现。
+
+所以 AI 工程师们一直都努力在保证模型输出质量的前提下，尽可能找到一条能降低 TPOT 的加速推理路线。
+
+投机解码（Speculative Decoding）正是这几年最有效的无损加速路线之一。它的基本思路很朴素：先让一个便宜的草稿模型（drafter）猜出接下来若干个 token，再让大模型一次前向并行验证这一整段。验证通过的前缀直接收下，遇到第一个不一致的位置就由目标模型给出修正 token，并如果全部验证通过就额外多送一个 bonus token。因为验证端用了拒绝采样，最终输出分布和目标模型单独解码完全一致，所以它是**无损**的。
+
+这里有两个决定收益的变量：
+
+- **接受长度 τ（accepted length）**：每轮验证平均能得到多少个 token，包含目标模型额外给出的 bonus token。τ 越大，摊到每个 token 上的目标模型前向越少，大模型的开销就小。
+- **草稿成本**：draft 模型自己也要算，虽然相比于目标模型通常要便宜很多，但也有成本。草稿越长、越深，额外开销越大；如果接受率撑不起这个开销，TPOT 反而会变差。
+
+所以投机解码不是“草稿越长越好”，而是在草稿质量、草稿延迟、目标模型验证成本之间找平衡。DSpark 这篇论文（arXiv:2607.05147，DeepSeek-AI 与北京大学，2026 年 7 月）做的，就是把这两个变量一起重新设计。
+
+## 二、从投机解码到 DSpark
+
+把这条线摊开看，大概经历过几代思路：
+
+| 阶段 | 代表工作 | 草稿方式 | 优点 | 主要瓶颈 |
+| --- | --- | --- | --- | --- |
+| 早期投机解码 | Leviathan et al. 2023、Chen et al. 2023 | 独立的小模型或目标模型自带的小头 | 概念干净、可证明无损 | 草稿模型和主模型分布有差异，接受率受限 |
+| 自回归草稿 | EAGLE、EAGLE-3 | 逐 token 自回归，常带 Training-Time Test | 条件依赖完整，后半段一致性好 | 草稿延迟随 block 长度线性增长，网络只能做浅 |
+| 并行草稿 | DFlash 等 | 一次前向并行输出整个 block | 草稿延迟几乎不随 block 长度增长，可以使用更深更宽的骨干 | 各位置独立预测，缺少 token 间依赖，出现后缀接受率衰减 |
+| 半自回归 + 调度 | DSpark | 并行骨干一次出 hidden state，再接一个轻量顺序头 | 保留并行草稿的低延迟，同时补上局部依赖 | 需要额外的置信度头、校准和系统级调度适配 |
+
+论文里有一个很反直觉的现象：DFlash 和 DSpark 这种并行/半自回归草稿，它们各个位置是独立预测的，理论上它整条草稿链的一致性肯定要显著低于 EAGLE-3 的草稿链，但在平均接受长度上却往往比 EAGLE-3 还高。这是因为 EAGLE-3 是单步自回归链，要一步一步预测，并且同一个 draft 模块同时负责多个位置，得容量、特征、损失是在多个位置之间做权衡，并没有专门为 “第 1 位” 倾斜。但验证过程中最重要的就是第 1 个 token，要是第 1 个被拒，那么后面就都不用看了，全部作废。而并行草稿就相对灵活很多，由于是并行骨干，各个位置之间没什么依赖，可以直接用更深的骨干，更好的特征，把第 1 个位置的预测质量做上去。所以 DSpark 的平均接受长度 τ 反而要比 EAGLE-3 要高。但这也是有代价的，到了后半段，由于并行草稿各位置相互独立，就只能对多种可能的上下文做边缘化，容易出现“of course”和“no problem”被拼成“of problem”的情况，导致后缀接受率掉得很快。
+
+总而言之，DSpark 的要点就是：**骨干保持并行，顺序性只加一个足够轻的头**。这也是它名字里的 semi-autoregressive。
+
+## 三、DSpark 的结构与原理
+
+### 3.1 半自回归草稿
+
+DSpark 的草稿分成两段。
+
+第一段是并行的。目标模型先正常前向一步，生成 token `x_0`，它作为整个草稿块的 anchor。DSpark 的并行骨干（论文里基于 DFlash 改造）接收 anchor 和一组 mask token，一次前向输出每个位置的 hidden state `h_k` 和基础 logits `U_k`。论文对 DFlash 骨干做了一个小改动：不再只让 mask 位置产生预测，而是把 anchor 本身也当成第一个预测位置；这样 γ 个输入 token（anchor 加 γ−1 个 mask）就能得到 γ 个草稿 logits，省掉一次冗余计算。
+
+第二段是顺序的。它在基础 logits 上加一个依赖前缀的转移偏置：
+
+`p_k(v | x_0, x_<k) = softmax(U_k(v) + B_k(x_0, x_<k, v))`
+
+这样每个位置都能看到前面已经采样出的 token。论文给了两种实现：
+
+- **Markov head**：最简单的形式，只依赖前一个 token，转移偏置近似成低秩分解 `B = W1 W2`，默认秩 `r = 256`。给定前一个 token，查表再投影，每一步很便宜。
+- **RNN head**：维护一个循环状态，把块内更长的前缀历史累积进去，表达能力更强一些，但仍然保持很轻的顺序计算。
+
+这个设计的关键是 `T_sequential << T_parallel`：顺序头非常小，整体草稿延迟仍然由并行骨干主导，所以既能一次生成较长的 block，又有机会拿到接近自回归草稿的后缀一致性。
+
+![DSpark 架构与解码循环](dspark-speculative-decoding/model_arch.svg)
+
+
+*图 1：DSpark 的架构与一轮解码循环。目标模型先给出 anchor，DSpark 用并行骨干加轻量顺序头生成草稿 token 和对应置信度，再由硬件感知前缀调度器决定验证多长的前缀。图片来源：DSpark 论文 Figure 1。*
+
+### 3.2 置信度头
+
+草稿生成出来还不够。如果不管 confidence，把整个 block 都送去目标模型验证，高并发下会浪费目标模型的 batch 容量：有些 token 明摆着不会被接受，却仍然占着 verify 的算力。
+
+因此 DSpark 给每个草稿位置加了一个置信度头，输出一个 0 到 1 之间的标量 `c_k`，表示“假设前面都已接受，这个位置的 token 能通过验证的条件概率”：
+
+`c_k = sigmoid(w^T [h_k; W1[x_{k-1}]])`
+
+它用解析接受率作为监督信号。对于草稿分布 `p^d_k` 和目标分布 `p^t_k`，单步的解析接受率是：
+
+`c*_k = 1 - (1/2) * ||p^d_k - p^t_k||_1`
+
+训练的时候把它当作 soft label 做二元交叉熵。推理的时候，一个前缀的生存概率就是各位置条件置信度的连乘：
+
+`a_{r,j} = c_{r,1} * c_{r,2} * ... * c_{r,j}`
+
+这里有个现实问题：神经网络的 confidence 通常过自信。如果直接把原始输出拿去做调度，估计出来的期望接受长度会偏高，调度器就会过度验证。论文因此加了 **STS（Sequential Temperature Scaling）**：因为 `c_k` 建模的是条件概率，联合生存概率按链式法则分解，所以可以在验证集上从左到右逐个位置做一维温度校准，让连乘结果和实际接受率对齐。
+
+![置信度校准前后的可靠性曲线](dspark-speculative-decoding/calibration_alpaca.svg)
+
+*图 2：Alpaca 数据集上的可靠性图。原始置信度头区分度不错，但明显过自信；经过 post-hoc 校准后，前缀生存概率和实际接受率更贴合。图片来源：DSpark 论文 Figure 6。*
+
+### 3.3 硬件感知前缀调度器
+
+有了每个请求、每个位置的累积置信度，调度器要回答一个问题：这一轮到底给每个请求验证多长的前缀？
+
+论文把这个问题写成一个全局吞吐最大化问题。假设一批有 `R` 个活跃请求，请求 `r` 的验证长度是 `l_r`，目标模型这一步的总 token 数为：
+
+`B = sum_r (1 + l_r)`
+
+期望接受 token 数为：
+
+`τ = sum_r (1 + sum_{j=1..l_r} a_{r,j})`
+
+然后在 profiling 得到的 `SPS(B)`（每秒能处理多少 step / token 的容量曲线）上最大化 `τ * SPS(B)`。直观理解就是：每多验证一个候选 token，都可能换来额外接受，但同时会让这一步变慢；调度器只保留那些“期望收益抵消新增成本”的候选。静态阈值只看 confidence，不管当前负载；DSpark 的调度器则把硬件容量曲线也纳入决策。所以同一批请求里，代码/数学这类高接受率的请求会拿到更长的验证窗口，开放式聊天会被裁得更短。
+
+![不同置信度阈值下接受率与保留 token 的变化](dspark-speculative-decoding/confidence_threshold_sweep.svg)
+
+*图 3：置信度阈值扫描。阈值升高时，整体接受率上升，因为低置信度的尾部 token 被提前裁掉；裁剪在 Chat 上最明显。图片来源：DSpark 论文 Figure 5。*
+
+论文在真实生产环境里还遇到两个工程现实。第一，`SPS(B)` 并不是平滑曲线，而是阶梯状的，batch 大小跳变会带来性能台阶；第二，连续 CUDA Graph replay 和 Zero-Overhead Scheduling（ZOS）要求下一步的 batch 在异步流水线里提前确定，不能等当前步跑完再算。DSpark 的工程做法是把调度做成异步：用两步之前那批请求的置信度来近似接下来的验证容量，只用于确定动态截断长度 K；当前步候选 token 仍然按最新的累积置信度严格排序。这样既不给解码流水线制造 bubble，又保留了动态 top-K 选择的效果。
+
+![线上流量下的吞吐与验证预算](dspark-speculative-decoding/online_service.png)
+
+*图 4：真实线上流量下的聚合吞吐和平均验证预算。并发上升时，调度器会自动收缩每个请求的验证长度，避免低置信度草稿继续占用目标模型容量。图片来源：DSpark 论文 Figure 8。*
+
+## 四、训练与接受率
+
+我自己的体感是：DSpark 能大幅降低 TPOT，但前提是草稿模型的接受率足够高。这一点其实是训练侧的问题，不是把推理接上去就自动有收益。
+
+论文的训练设置如下：
+
+- 目标模型全程冻结。
+- 草稿模型共享目标模型的 embedding 和 LM head，同样冻结；只训练并行骨干、顺序头、置信度头。
+- 训练数据用 Open-PerfectBlend 的 prompts（约 130 万条），响应由各目标模型按推荐参数重新生成；数据构成大致是 chat 17.6%、math 39.4%、code 38.9%、instruction 4.1%。评测和生成都用 non-thinking 模式。
+- 每个草稿训练 10 个 epoch。
+
+损失有三项：
+
+`L = α_ce * L_ce + α_tv * L_tv + α_conf * L_conf`
+
+默认权重是 `α_ce = 0.1`、`α_tv = 0.9`、`α_conf = 1.0`。三项都乘位置权重 `w_k = exp(-(k-1)/γ)`，越靠前权重越大，因为前缀验证里前面的位置影响整块的生存。
+
+- `L_ce`：交叉熵，保证草稿预测的是正确的下一个 token。
+- `L_tv`：草稿分布和目标分布的总变差距离。单步接受率正好等于 `1 - 1/2 * ||p^d - p^t||_1`，所以最小化 `L_tv` 就是在直接最大化期望接受率。这也是为什么论文把 TV loss 的权重设得比 CE 高很多。
+- `L_conf`：置信度头的二元交叉熵，标签是上面的解析接受率。
+
+工程上还有两个优化值得记一下。训练时要拿目标模型分布做监督，如果直接传完整词表 logits（V 大约 10^5），并行 worker 间的带宽会先爆炸；论文改为只传 LM head 前的 hidden states，LM head 投影在草稿模型侧本地做，通信复杂度降到 O(d)。另外，为了不把草稿计算量和目标模型上下文长度绑定，训练时从长序列里采样固定数量的 anchor，把这些独立预测块 packing 成稠密 batch，用 token 级 attention index 保证因果 mask 正确。
+
+ERNIE 5.5 Flash Preview 的 DSpark 训练也类似这条思路，而且做得更完整：预训练阶段用单步 ECHO MTP，后训练阶段把 MTP 和 DSpark 兼容训练，并结合 on-policy distillation 用 E2E-TV 目标继续优化草稿，让它贴近真实推理请求分布。官方说在真实编码和复杂 Agent 工作负载上，平均接受长度超过 4.0。这个数字意味着在很多实际任务里，草稿确实能发挥很大作用。
+
+## 五、效果
+
+先看离线的接受长度。论文在 Qwen3-4B、Qwen3-8B、Qwen3-14B 和 Gemma4-12B 上，用同样的训练框架和数据重训 Eagle3、DFlash、DSpark，并保持 block size 为 7。Qwen3-4B 的结果如下（表内是每轮验证的接受长度 τ）：
+
+| Drafter | GSM8K | MATH | AIME25 | MBPP | HumanEval | LCB | MT-Bench | Alpaca | Arena-Hard |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Eagle3 | 5.14 | 4.62 | 3.92 | 3.69 | 4.16 | 3.77 | 2.39 | 2.26 | 2.55 |
+| DFlash | 5.40 | 4.85 | 4.15 | 4.40 | 4.74 | 4.18 | 3.07 | 2.96 | 2.83 |
+| DSpark | 6.11 | 5.70 | 4.89 | 5.13 | 5.38 | 4.86 | 3.64 | 3.54 | 3.29 |
+
+按领域做宏平均，Qwen3-4B 上 DSpark 的数学/代码/聊天分别是 5.57、5.12、3.49；结构化任务明显比开放聊天更吃香，这也是前面要动态裁剪验证长度的现实基础。论文给出的整体提升是：在 Qwen3-4B、8B、14B 上，DSpark 的宏平均接受长度相对 Eagle3 提升 30.9%、26.7%、30.0%，相对 DFlash 提升 16.3%、18.4%、18.3%。
+
+![位置条件接受率](dspark-speculative-decoding/position_cond_accept.svg)
+
+*图 5：按草稿位置统计的条件接受率。自回归草稿 Eagle3 在后段基本稳定或上升；并行草稿 DFlash 存在明显的后缀衰减。DSpark 的轻量顺序头就是用来缓解这个衰减的。图片来源：DSpark 论文 Figure 2。*
+
+论文的消融也很能说明问题：
+
+- **深度**：固定 block size 为 7，DSpark 从 1 层加到 5 层，接受长度持续上升；2 层 DSpark 已经能在所有领域超过 5 层 DFlash。轻量顺序头带来的局部自回归，比单纯堆并行层更划算。
+- **block size**：在 4、8、12、16 的 proposal length 设置下，DSpark 始终优于 DFlash；右图显示顺序头带来的额外延迟很小，不是主要瓶颈。
+- **阈值**：置信度裁剪在 Chat 上收益最大，接受率从 45.7% 拉到 95.7%；Math 和 Code 的分布本身更确定，裁剪更温和，能保留更多草稿 token。
+
+![草稿深度对比](dspark-speculative-decoding/layer_comparison.svg)
+
+*图 6：固定 proposal length 时，不同草稿层数的接受长度。DSpark 随深度单调提升，浅层 DSpark 也能超过更深的 DFlash。图片来源：DSpark 论文 Figure 3。*
+
+![block size 与延迟开销](dspark-speculative-decoding/block_size_comparison.svg)
+
+*图 7：不同 proposal length 下的接受长度以及顺序头带来的延迟开销。图片来源：DSpark 论文 Figure 4。*
+
+再看线上吞吐量。论文在 DeepSeek-V4-Flash 和 DeepSeek-V4-Pro 的生产流量里，把 DSpark 和原来的 MTP-1 基线对比。在 V4-Flash 上：
+
+- 在 80 tok/s/user 的交互速度 SLA 下，DSpark 的聚合吞吐比 MTP-1 高 51%。
+- 在 120 tok/s/user 的更严格 SLA 下，MTP-1 已经接近可服务边界，只能维持很小的并发，所以论文给出的名义吞吐优势是 661%；作者自己也提醒，这个点主要说明 DSpark 把“可交互性边界”往外推了，不适合当成一个通用倍数来引用。
+- 在匹配的实际吞吐下，DSpark 让单用户生成速度提升 60% 到 85%。
+
+V4-Pro 上模式一致：35 tok/s/user SLA 下聚合吞吐高 52%，50 tok/s/user 下名义高 406%，匹配容量下单用户速度快 57% 到 78%。
+
+![线上吞吐与单用户速度的 Pareto 前沿](dspark-speculative-decoding/online_service_tradeoff.png)
+
+*图 8：线上流量下的吞吐—交互速度 Pareto 前沿。DSpark 在 V4-Flash 和 V4-Pro 上都把曲线向右上方推。图片来源：DSpark 论文 Figure 7。*
+
+系统侧也在快速跟进。SGLang 在 v0.5.16 里已经加入 DSpark 支持，博客里提到在 DeepSeek-V4-Pro、TP8、B300、batch size 1 的配置下能到 383.7 tok/s、接受长度约 5。为了让“每个请求验证长度不同”这件事和 CUDA Graph 共存，SGLang 还做了 ragged verify、`static`/`compact`/`cap-accept` 三种模式、动态调度器、ZOS 集成和可观测性指标。vLLM 这边，ERNIE 5.5 Flash Preview 通过 vLLM-ERNIE 插件在发布日落地，也把权重里自带的 3 层 MoE DSpark 草稿接了起来，最多草稿 7 个 token。
+
+## 六、我的实验
+
+同样我也做了一些部署实验。机器是 4 张 RTX PRO 6000D（Blackwell，SM120，单卡 86GB GDDR7），模型是 ERNIE 5.5 Flash Preview：154.60B 总参数、每 token 激活 14B、43 层，支持 1M 上下文，权重里自带 3 层 MoE 的 DSpark 草稿，最多一次草稿 7 个 token。
+
+### 6.1 为什么最后是 PP4
+
+一开始按常规思路想用 TP4，把这 4 张卡当成一个张量并行组。但这些卡之间没有 NVLink，TP 需要在每层做 all-reduce，通信会直接把计算优势吃掉，实测下来通信是主要瓶颈。
+
+后来换成 PP4：把模型的层切成 4 段，每张卡负责一段，卡之间只传 stage 边界的 activation，通信模式比 TP 简单得多。对我们这种“卡间互联不够、但单卡显存够大”的机器来说，PP4 反而是更实际的方案。所以我的结论是：在这个环境下，PP4 是更优的并行方式。但问题也随之而来。
+
+### 6.2 SGLang 当时不接受 PP + Draft
+
+SGLang 的参数校验里有一条很硬的限制：当 `pp_size > 1` 时，要求必须关掉 overlap schedule，并且 `speculative_algorithm` 为空。换句话说，在官方路径下，**PP 和投机解码互斥**。报错信息也写得很直白：
+
+`Currently DSpark speculative decoding only supports pp_size == 1.`
+
+这就很难受了：PP4 是我这边通信条件下最好的选择，DSpark 又是最想要的加速手段，但两者不能同时开。对比一下，TP4 虽然能开 DSpark，但通信把收益拖回去；PP4 的 TTFT 很低，却只能用非投机解码。面对这个问题，我就想办法看看能否从 SGLang 环境上做文章。
+
+### 6.3 我的处理过程
+
+主要过程就是三步：
+
+1. **先确认基线**：在同样的 PP4 配置下，分别跑不带 DSpark 的纯目标模型和带 DSpark 的配置，记录 TPOT、输出一致性、显存占用和通信情况。这样可以确认“加上 DSpark 之后到底有没有收益”，而不是把并行方式变化带来的收益误记到 DSpark 头上。
+2. **绕过参数限制**：定位到 SGLang 启动时的参数校验逻辑，修改本地环境，把 PP + speculative 的互斥判断拿掉，同时按 PP 的要求关闭 overlap schedule，避免调度器和 PP 的流水线语义互相打架。这里改的是本地 SGLang 环境，不是一句启动参数能解决的事情。
+3. **适配并验证**：PP 下每个 stage 看到的只是部分层，草稿模型放在哪个 stage、hidden state 和置信度怎么传、验证长度变化时各 stage 的 batch 形状怎么对齐，都需要逐个对。每改一步我都用固定 prompt 和固定解码参数做对比，确认输出分布没有被破坏，再去看性能。
+
+需要说明的是，这套 PP + DSpark 路径是我在本地强行解锁并适配的，上游并没有现成的官方支持。仓库里的相关 PR，比如 #32281（在 pipeline parallelism 下启用 DSpark，面向 DeepSeek-V4 和 Kimi-K3）截至我写这篇时还没有合并；#37154 讨论的是 PD 分离场景里让 prefill 角色用 PP + 投机解码。所以如果你照着我的路子走，需要做好自己维护 patch 的准备。
+
+### 6.4 结果和体感
+
+把 PP4 + DSpark 跑通之后，**TPOT 确实降了很多**，而且因为是投机解码，输出分布由目标模型保证，不需要担心“为了快牺牲质量”。ERNIE 5.5 Flash Preview 自带的草稿在编码、Agent 这类结构化任务上接受率比较好，和论文里“结构化任务接受率高于开放聊天”的规律一致；如果是闲聊或高熵生成，接受率会低一些，这时候调度器裁剪尾部 token 就很重要，否则你只是在烧验证算力。
+
+但这次实验也让我更清楚地看到 DSpark 的边界：
+
+- **接受率是前提**。DSpark 能降低 TPOT，但不代表任何模型、任何数据都能降。草稿模型和目标任务分布不匹配，接受率上不去，草稿本身的计算和验证成本就会把收益吃回去。这就是为什么我说这是训练侧的问题。
+- **“无损”是分布意义上的无损**。拒绝采样不是简单地把“不符合模型输出分布”的 token 全砍掉，而是按 `min(1, p_target(x) / p_draft(x))` 的概率接受；被拒的 token 会被丢弃，再由目标模型从修正分布里给出 token。最终分布严格等于目标模型，所以敢说无损。也正因为这样，draft 的分布越接近目标模型，接受概率越高，速度越快。
+- **生态适配还在早期**。DSpark 论文 2026 年 7 月才发，SGLang 和 vLLM 的支持路径各不相同；PP、DP Attention、PC 分离、不同量化格式、不同模型结构都会碰到自己的坑。我的 PP4 方案需要改 SGLang 源码，这本身就很说明问题：算法很棒，但离“开箱即用”还有距离。
+
+## 七、我的判断
+
+DSpark 是我最近看到很有工程品味的工作。它没有简单地去“再堆一个更大的草稿模型”，而是吸取之前工作的经验：
+
+- 用半自回归结构在“并行草稿的低延迟”和“自回归草稿的条件依赖”之间找平衡；
+- 用置信度头加硬件感知调度，把“验证多长”从固定超参变成随负载和请求难度变化的在线决策。
+
+这两件事单独看都不算惊天动地，但组合起来，在离线和线上都拿到了实打实的收益。尤其线上结果里，DSpark 在严格 SLA 下把可服务的并发边界往外推，这比单纯报一个“平均加速多少倍”更有意义。
+
+如果你也在做推理加速，我会建议按这个顺序上手：先把目标模型和草稿的接受率测清楚，再评估草稿成本是否值得；如果接受率不够，优先回去看训练数据和 TV loss，而不是急着加长 block；最后再接系统调度。至于我自己的这 4 卡 PP4 方案，它是特定硬件条件下的土办法，能用、效果也不错，但我更期待上游把 PP + DSpark 的正式支持补齐。等哪天 SGLang 原生支持了，这篇文章里的 patch 部分就可以删掉了。
+
+## 参考与延伸阅读
+
+- [DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation](https://arxiv.org/abs/2607.05147)
+- [DeepSpec：DSpark / DFlash / Eagle3 训练与评测代码](https://github.com/deepseek-ai/DeepSpec)
+- [DSpark in SGLang: Speculative Decoding with Confidence-Driven, Variable-Length Verification](https://www.lmsys.org/blog/2026-07-06-dspark-sglang/)
+- [SGLang PR #30261：Add DSpark: confidence-scheduled speculative decoding](https://github.com/sgl-project/sglang/pull/30261)
+- [SGLang PR #32281：enable DSpark under pipeline parallelism](https://github.com/sgl-project/sglang/pull/32281)
+- [SGLang PR #37154：Allow pipeline parallelism with speculative decoding on the PD-prefill role](https://github.com/sgl-project/sglang/pull/37154)
+- [SGLang Server Arguments](https://docs.sglang.io/docs/advanced_features/server_arguments)
+- [vLLM Day-0 Support for ERNIE 5.5 Flash Preview](https://vllm-project.github.io/2026/11/24/ernie-5-5-flash-preview.html)
+- [ERNIE 5.5 Flash Preview 模型页](https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview)
+- [SGLang Cookbook：ERNIE-5.5-Flash 部署](https://docs.sglang.io/cookbook/autoregressive/Baidu/ERNIE-5.5-Flash)

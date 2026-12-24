@@ -1,0 +1,157 @@
+---
+title: "Git 撤销与找回：提交错了、文件丢了怎么办"
+date: "2026-12-23"
+summary: "按改乱了、提交错了、推送错了三类现场整理 restore、reset、revert、amend、stash、reflog 和 bisect 的用法，每条都标明会不会改写历史。"
+tags: ["Git", "撤销", "回退", "reflog", "教程"]
+locale: "zh-CN"
+---
+
+## 一、先判断现场
+
+撤销之前先回答两个问题：改动有没有提交？提交有没有推送？答案决定用哪条命令，也决定会不会影响别人。
+
+| 现场 | 改动位置 | 推荐命令 | 是否改写历史 |
+| --- | --- | --- | --- |
+| 改乱了文件，还没 add | 工作区 | `git restore <file>` | 否 |
+| 已经 add，还没 commit | 暂存区 | `git restore --staged <file>` | 否 |
+| 提交说明写错，还没推送 | 最近一次提交 | `git commit --amend` | 是 |
+| 提交错了，还没推送 | 本地历史 | `git reset` | 是 |
+| 提交错了，已经推送 | 公共历史 | `git revert` | 否，新增一次提交 |
+| 分支被删或重置过头 | reflog 里的记录 | `git reflog` 加 `git reset` | 取决于操作 |
+
+记住一个原则：已经推送到公共分支、别人可能已经拉过的提交，一律用 `revert` 新增反向提交，不要用 `reset` 抹历史。
+
+## 二、恢复文件与暂存区
+
+改乱了还在工作区，最简单：
+
+```bash
+git restore app/page.tsx          # 用暂存区内容覆盖工作区文件
+git restore .                     # 恢复所有已跟踪文件
+```
+
+`git restore` 是较新的命令，旧版本里对应 `git checkout -- app/page.tsx`，效果相同。它会丢弃工作区里未保存的修改，执行前确认那份修改真的可以不要。
+
+如果只是把它从暂存区拿出来，文件内容保留：
+
+```bash
+git restore --staged app/page.tsx
+```
+
+相当于 `git reset HEAD app/page.tsx`。刚新建并 `git add` 的文件，用这条命令后变回未跟踪状态。
+
+被 `git rm` 删掉的文件想找回来：
+
+```bash
+git restore --source=HEAD~1 -- app/page.tsx   # 从上一个提交取回
+git rm 之后还没提交时，直接 git restore --staged --worktree app/page.tsx
+```
+
+## 三、修改最近一次提交
+
+提交说明写错、漏加了一个文件、多加了不该提交的文件，而且这次提交还在本地：
+
+```bash
+git add forgotten.ts
+git commit --amend -m "feat: 添加登录表单校验"
+```
+
+`--amend` 会用暂存区的内容替换最近一次提交，生成一个新的哈希。漏文件时先 `git add` 再 amend；多加了文件时先 `git rm --cached wrong.txt` 再 amend。已经推送到公共分支的提交不要 amend，除非这个分支只有你一个人用，并且你清楚后面要配合强制推送。
+
+## 四、reset 的三个档位
+
+`git reset` 同时移动当前分支指针、暂存区、工作区，用哪个档位取决于你想保留后面两样中的哪些：
+
+```bash
+git reset --soft HEAD~1    # 只撤销提交，改动留在暂存区
+git reset --mixed HEAD~1   # 撤销提交与暂存，改动留在工作区，这是默认值
+git reset --hard HEAD~1    # 提交、暂存、工作区全部回到那个提交
+```
+
+- `--soft`：想重新组织提交，内容都还在暂存区，直接再 `git commit` 即可。
+- `--mixed`：想重新决定每个文件要不要进这次提交，内容留在工作区，重新 `git add`。
+- `--hard`：真的不要这些改动了。这是唯一会丢数据的档位，执行前用 `git status` 确认工作区没有未提交的重要改动。
+
+`HEAD~1` 表示向前一个提交，`HEAD~3` 是向前三个，`HEAD^` 是父提交，也可以直接写提交哈希。
+
+## 五、已经推送的错误提交用 revert
+
+公共分支上发现某个提交有问题，正确做法是新建一次反向提交：
+
+```bash
+git revert 4f2a1c9               # 反转某次提交
+git revert 4f2a1c9..8b7d3e2      # 反转一段提交，不含前一个
+git revert -m 1 9c8b7a6          # 反转一次合并提交，保留第一父提交那条线
+```
+
+`revert` 会生成一条新提交，内容是原提交的逆操作，历史仍然保留，协作者拉取时不会冲突。遇到冲突就按合并冲突处理，解决后 `git add` 再 `git revert --continue`，想放弃则 `git revert --abort`。
+
+已经推错了想改回来，也可以组合：先 `git revert <hash>` 撤销，再修正代码，再正常提交，比 `git reset` 加 `push --force` 安全得多。
+
+## 六、stash：临时存一下手头的活
+
+正在改一个功能，突然要切分支修 bug，又不想提交做了一半的代码：
+
+```bash
+git stash push -m "登录页面草稿"
+git stash list
+git switch main
+# 修完 bug
+git switch feature/login
+git stash pop
+```
+
+`pop` 会恢复最近一条 stash 并把它从列表删掉，`apply` 只恢复不删除。`git stash push -u` 连未跟踪的文件一起存，`-p` 交互式选择要存哪些片段。列表里的条目用 `git stash show -p stash@{1}` 看内容，`git stash drop stash@{0}` 删掉某条，`git stash clear` 清空全部。
+
+`stash` 是工作区级别的暂存，不是永久存档，重要内容还是走提交或单独分支。
+
+## 七、reflog：误操作的后悔药
+
+`git reset --hard`、删除分支、变基搞砸之后，提交并没有立刻消失，Git 会在 reflog 里记录每次 `HEAD` 的移动，保留一段时间：
+
+```bash
+git reflog
+# 输出示例
+# 9c8b7a6 HEAD@{0}: reset: moving to HEAD~2
+# 4f2a1c9 HEAD@{1}: commit: feat: 添加登录表单
+# 8b7d3e2 HEAD@{2}: commit: fix: 修正校验
+
+git reset --hard HEAD@{1}      # 回到 reset 之前的位置
+```
+
+删除的分支也能用同样办法找回：
+
+```bash
+git reflog --all | grep feature/login
+git branch feature/login <找到的哈希>
+```
+
+`git reset --hard` 之后想确认丢没丢，先去 reflog 里找到对应条目再决定。reflog 本身是本地记录，不会随推送共享，默认保留 90 天，过期后对应的不可达提交会被清理。
+
+## 八、找出是哪次提交引入的 bug
+
+文件在某次提交之后突然不对，但不知道是哪次，可以让 Git 做二分查找：
+
+```bash
+git bisect start
+git bisect bad                # 当前提交是坏的
+git bisect good v1.2.0        # 这个标签对应的提交是好的
+# Git 会切到中间的提交，手动测试后标记
+git bisect good   # 或 git bisect bad
+# 重复直到 Git 报告第一个坏提交
+git bisect reset              # 结束，回到原来分支
+```
+
+也可以让脚本自动判断：`git bisect run npm test`，测试通过算 good，失败算 bad，Git 自己跑完剩下的步骤。二分查找只适合历史比较长、崩溃可以稳定复现的场景。
+
+## 九、常见误操作速查
+
+| 误操作 | 补救 |
+| --- | --- |
+| `git reset --hard` 丢提交 | `git reflog` 找到之前的 `HEAD`，再 `git reset --hard HEAD@{n}` |
+| 删掉了未合并的分支 | `git reflog` 找分支最后一次提交的哈希，重建分支 |
+| 提交说明写错 | 没推送用 `--amend`，已推送用新提交说明或用 `revert` |
+| 把密钥提交进去了 | 先更换密钥，再用 `git filter-repo` 或 BFG 清理历史，只 `revert` 不够 |
+| 撤销了别人的提交 | 用 `git revert` 那次的撤销提交，它会恢复原内容 |
+
+把这些命令按“有没有提交、有没有推送”两条线归类，遇到问题先看现场再动手，基本不会把能救回来的情况变成救不回来。
