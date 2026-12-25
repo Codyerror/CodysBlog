@@ -1,0 +1,1395 @@
+---
+title: "线性代数与矩阵分析"
+date: "2026-11-16"
+summary: "01｜数学与数值基础｜向量空间、矩阵分解、低秩近似与张量契约"
+tags: ["AI Infra","AI Infra 系列","数学与数值基础","数学基础"]
+locale: "zh-CN"
+---
+| 项目 | 内容 |
+| --- | --- |
+| 文档编号 | 01 |
+| 文档标题 | 线性代数与矩阵分析 |
+| 所属阶段 | 一 数学与数值基础 |
+| 所属模块 | 数学基础 |
+| 前置文档 | 无 |
+| 学习强度 | A |
+
+习题难度标记的判定依据：
+
+| 标记 | 判定依据 |
+| --- | --- |
+| D1 | 直接代入本节定义或公式，计算步骤在 4 步以内 |
+| D2 | 需要组合两个知识点，或完成一次构造、化简，计算步骤在 5 至 8 步 |
+| D3 | 需要自行选择方法，或给出一般性证明、反例，步骤数不设上限 |
+
+## 第 1 章 向量空间与线性映射
+
+### 1.1 向量空间与子空间
+
+**定义.** 设 $\mathbb{R}$ 为实数域。向量空间（vector space）$V$ 是带有加法与数乘两种运算的集合，运算满足八条公理：加法交换律、加法结合律、存在零向量、存在加法逆元、数乘对向量加法分配、数乘对标量加法分配、数乘结合律、单位元 $1\mathbf{x}=\mathbf{x}$。本文只讨论 $V=\mathbb{R}^n$ 与多项式空间 $\mathbb{R}[x]_{\le d}$ 两类对象。
+
+子空间（subspace）$U\subseteq V$ 是满足三条判定条件的非空子集：零向量 $\mathbf{0}\in U$；对加法封闭，即 $\mathbf{u},\mathbf{w}\in U$ 蕴含 $\mathbf{u}+\mathbf{w}\in U$；对数乘封闭，即 $\mathbf{u}\in U$ 与 $c\in\mathbb{R}$ 蕴含 $c\mathbf{u}\in U$。三条条件同时成立时，$U$ 在继承 $V$ 的运算下自身构成向量空间。
+
+向量组 $S=\{\mathbf{v}_1,\dots,\mathbf{v}_m\}$ 的张成（span）是所有有限线性组合构成的集合：
+
+$$
+\operatorname{span}(S)=\left\{\sum_{i=1}^{m} c_i\mathbf{v}_i \;\middle|\; c_i\in\mathbb{R}\right\}.
+$$
+
+**性质.** 设 $U,W\subseteq V$ 为子空间。
+
+1. $U\cap W$ 为子空间。判定：零向量同时属于两者；若 $\mathbf{x},\mathbf{y}\in U\cap W$，则 $\mathbf{x}+\mathbf{y}$ 同时属于 $U$ 与 $W$。
+2. $U\cup W$ 为子空间当且仅当 $U\subseteq W$ 或 $W\subseteq U$。取 $\mathbf{u}\in U\setminus W$ 与 $\mathbf{w}\in W\setminus U$，则 $\mathbf{u}+\mathbf{w}\notin U\cup W$，加法封闭性失效。
+3. $\operatorname{span}(S)$ 是包含 $S$ 的最小子空间：任何包含 $S$ 的子空间都包含 $\operatorname{span}(S)$。
+4. 子空间的和 $U+W=\{\mathbf{u}+\mathbf{w}\mid \mathbf{u}\in U,\ \mathbf{w}\in W\}$ 为子空间，且 $\dim(U+W)=\dim U+\dim W-\dim(U\cap W)$。
+5. 当 $U\cap W=\{\mathbf{0}\}$ 时，$U+W$ 中每个向量的分解方式唯一，此时称 $U+W$ 为直和（direct sum），记作 $U\oplus W$。
+
+**公式.** 维数公式的推导。取 $U\cap W$ 的一组基 $\mathbf{z}_1,\dots,\mathbf{z}_r$，分别扩充为 $U$ 的基 $\mathbf{z}_1,\dots,\mathbf{z}_r,\mathbf{u}_1,\dots,\mathbf{u}_p$（$\dim U=r+p$）与 $W$ 的基 $\mathbf{z}_1,\dots,\mathbf{z}_r,\mathbf{w}_1,\dots,\mathbf{w}_q$（$\dim W=r+q$）。并集
+
+$$
+\mathcal{B}=\{\mathbf{z}_1,\dots,\mathbf{z}_r,\mathbf{u}_1,\dots,\mathbf{u}_p,\mathbf{w}_1,\dots,\mathbf{w}_q\}
+$$
+
+张成 $U+W$，共 $r+p+q$ 个向量。设存在系数使线性组合为零，移项得 $\sum a_i\mathbf{u}_i=\sum b_j\mathbf{w}_j+\sum c_k\mathbf{z}_k$，左端属于 $U$，右端属于 $W$，故该向量属于 $U\cap W$，可由 $\mathbf{z}$ 组表示；由 $\mathbf{u}$ 组与 $\mathbf{z}$ 组线性无关，左端系数全为零，代回得全部系数为零。$\mathcal{B}$ 线性无关，是 $U+W$ 的基，于是
+
+$$
+\dim(U+W)=(r+p)+q=\dim U+\dim W-r=\dim U+\dim W-\dim(U\cap W).
+$$
+
+适用条件：$U,W$ 为同一向量空间的有限维子空间。量纲：等式两侧均为向量个数，无量纲。
+
+**计算.** 在 $\mathbb{R}^3$ 中取 $U=\{z=0\}$（$xy$ 平面），$W=\{y=0\}$（$xz$ 平面）。
+
+- $\dim U=2$，基 $\mathbf{e}_1=(1,0,0)$、$\mathbf{e}_2=(0,1,0)$。
+- $\dim W=2$，基 $\mathbf{e}_1=(1,0,0)$、$\mathbf{e}_3=(0,0,1)$。
+- $U\cap W=\{y=0,\ z=0\}=x$ 轴，$\dim(U\cap W)=1$，基 $\mathbf{e}_1$。
+- 维数公式给出 $\dim(U+W)=2+2-1=3$，与 $U+W=\mathbb{R}^3$ 一致。
+
+**例题.** 已知 $S=\{(x,y,z)\in\mathbb{R}^3\mid x+y+z=1\}$，判断 $S$ 是否为子空间。
+
+解：取 $\mathbf{0}=(0,0,0)$，有 $0+0+0=0\ne1$，零向量不属于 $S$。第一条判定条件失效，$S$ 不构成子空间。几何上 $S$ 是不过原点的平面。
+
+检验：取 $S$ 中两点 $\mathbf{a}=(1,0,0)$、$\mathbf{b}=(0,1,0)$，其和 $(1,1,0)$ 满足 $1+1+0=2$，不属于 $S$，加法封闭性同样失效。
+
+**习题.**
+
+- D1 判断 $S_1=\{(x,y,z)\mid x=2y\}$ 是否为 $\mathbb{R}^3$ 的子空间，并给出维数与一组基。
+- D1 判断 $S_2=\{(x,y)\mid x\ge 0\}$ 是否为 $\mathbb{R}^2$ 的子空间。
+- D2 设 $U=\operatorname{span}\{(1,1,0),(0,1,1)\}$，$W=\operatorname{span}\{(1,0,1)\}$，求 $\dim(U+W)$ 与 $U\cap W$。
+- D3 设 $U,W$ 为 $n$ 维向量空间的子空间，证明 $U\cup W$ 为子空间蕴含 $U\subseteq W$ 或 $W\subseteq U$。
+
+**习题答案.**
+
+1. $S_1$ 含零向量；若 $\mathbf{x}=2\mathbf{y}$、$\mathbf{x}'=2\mathbf{y}'$，则 $\mathbf{x}+\mathbf{x}'=2(\mathbf{y}+\mathbf{y}')$，$c\mathbf{x}=2(c\mathbf{y})$，对两种运算封闭，是子空间。约束 $x-2y=0$ 为一个线性方程，维数 $3-1=2$，基 $\{(2,1,0),(0,0,1)\}$。
+2. $S_2$ 含零向量，对加法封闭；取 $\mathbf{x}=(1,0)$ 与 $c=-1$，得 $(-1,0)\notin S_2$，数乘封闭性失效，不构成子空间。
+3. $U$ 中向量满足 $(a,\ a+b,\ b)$，其坐标满足 $x-y+z=0$，即 $U$ 为平面 $x-y+z=0$ 内的二维子空间；$W$ 为直线方向 $(1,0,1)$。解 $a(1,1,0)+b(0,1,1)=c(1,0,1)$，分量方程 $a=c$、$a+b=0$、$b=c$，代入得 $a=-b$ 与 $a=b$，故 $a=b=0$，交集为零空间，$\dim(U\cap W)=0$。维数公式给出 $\dim(U+W)=2+1-0=3$，即 $\mathbb{R}^3$。
+4. 设 $\mathbf{u}\in U\setminus W$、$\mathbf{w}\in W\setminus U$ 均存在。两者的和 $\mathbf{u}+\mathbf{w}$ 若属于 $U$，则 $\mathbf{w}=(\mathbf{u}+\mathbf{w})-\mathbf{u}\in U$，与 $\mathbf{w}\notin U$ 矛盾；若属于 $W$，则 $\mathbf{u}\in W$，与假设矛盾。故和既不属于 $U$ 也不属于 $W$，$U\cup W$ 对加法不封闭。逆否命题即为所求。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出子空间判定、基与维数的课堂推导。
+- Deep Learning Book 第 2 章（B01）：https://www.deeplearningbook.org/contents/linear_algebra.html 。用途：给出机器学习记号下向量空间与张成的定义约定。
+
+### 1.2 基、维数与坐标
+
+**定义.** 向量空间 $V$ 的基（basis）是线性无关且张成 $V$ 的向量组 $\mathcal{B}=(\mathbf{b}_1,\dots,\mathbf{b}_n)$。基所含向量个数称为维数（dimension），记 $\dim V=n$。向量 $\mathbf{x}\in V$ 在基 $\mathcal{B}$ 下的坐标（coordinate）是唯一满足
+
+$$
+\mathbf{x}=\sum_{i=1}^{n} c_i\mathbf{b}_i
+$$
+
+的系数向量 $[\mathbf{x}]_{\mathcal{B}}=(c_1,\dots,c_n)^{\mathsf T}$。
+
+设 $\mathcal{B}$ 与 $\mathcal{C}$ 是同一空间的两组基，把 $\mathcal{B}$ 的每个基向量按 $\mathcal{C}$ 的坐标排成列，得到过渡矩阵（transition matrix）
+
+$$
+P_{\mathcal{C}\leftarrow\mathcal{B}}=\big([\mathbf{b}_1]_{\mathcal{C}},\dots,[\mathbf{b}_n]_{\mathcal{C}}\big).
+$$
+
+**性质.**
+
+1. 同一有限维空间任意两组基所含向量个数相等。若 $\mathcal{B}$ 有 $n$ 个、$\mathcal{C}$ 有 $m$ 个且 $m<n$，则 $\mathcal{B}$ 中向量可由 $m$ 个向量表示，线性相关性成立，与基的定义矛盾。
+2. 坐标唯一。若 $\sum c_i\mathbf{b}_i=\sum c_i'\mathbf{b}_i$，则 $\sum (c_i-c_i')\mathbf{b}_i=\mathbf{0}$，由线性无关得 $c_i=c_i'$。
+3. 过渡矩阵可逆，且 $P_{\mathcal{B}\leftarrow\mathcal{C}}=P_{\mathcal{C}\leftarrow\mathcal{B}}^{-1}$。
+4. 坐标换算：$[\mathbf{x}]_{\mathcal{C}}=P_{\mathcal{C}\leftarrow\mathcal{B}}[\mathbf{x}]_{\mathcal{B}}$。
+5. 基的选择改变坐标数值，改变向量本身与线性映射的秩、行列式等不变量以外的表示形式。
+
+**公式.** 设 $\mathbf{x}=\sum_j ([\mathbf{x}]_{\mathcal{B}})_j\mathbf{b}_j$，而 $\mathbf{b}_j=\sum_i P_{ij}\mathbf{c}_i$，代入得
+
+$$
+\mathbf{x}=\sum_j\sum_i P_{ij}([\mathbf{x}]_{\mathcal{B}})_j\mathbf{c}_i=\sum_i\left(\sum_j P_{ij}([\mathbf{x}]_{\mathcal{B}})_j\right)\mathbf{c}_i,
+$$
+
+右端括号内的量就是 $[\mathbf{x}]_{\mathcal{C}}$ 的第 $i$ 个分量，故 $[\mathbf{x}]_{\mathcal{C}}=P[\mathbf{x}]_{\mathcal{B}}$。适用条件：两组基均为有限维、有序基。量纲：坐标分量无量纲，与向量元素的物理单位无关。
+
+**计算.** 在 $\mathbb{R}^2$ 中取标准基 $\mathcal{B}=(\mathbf{e}_1,\mathbf{e}_2)$ 与 $\mathcal{C}=((1,1),(1,-1))$，$\mathbf{x}=(3,1)$。
+
+先求 $\mathcal{C}$ 的过渡矩阵。$\mathbf{e}_1=\tfrac12(1,1)+\tfrac12(1,-1)$，$\mathbf{e}_2=\tfrac12(1,1)-\tfrac12(1,-1)$，故
+
+$$
+P_{\mathcal{C}\leftarrow\mathcal{B}}=\begin{pmatrix}\tfrac12 & \tfrac12\\[2pt] \tfrac12 & -\tfrac12\end{pmatrix},\qquad
+[\mathbf{x}]_{\mathcal{C}}=P_{\mathcal{C}\leftarrow\mathcal{B}}\begin{pmatrix}3\\1\end{pmatrix}=\begin{pmatrix}2\\1\end{pmatrix}.
+$$
+
+检验：$2(1,1)+1(1,-1)=(3,1)$，与 $\mathbf{x}$ 一致。
+
+**例题.** 在 $\mathbb{R}^4$ 中求向量组 $\mathbf{v}_1=(1,0,1,0)$、$\mathbf{v}_2=(0,1,0,1)$、$\mathbf{v}_3=(1,1,1,1)$、$\mathbf{v}_4=(1,-1,1,-1)$ 的秩，并取出一组基。
+
+解：以向量为列构造矩阵
+
+$$
+A=\begin{pmatrix}1&0&1&1\\0&1&1&-1\\1&0&1&1\\0&1&1&-1\end{pmatrix}.
+$$
+
+第 3 行等于第 1 行，第 4 行等于第 2 行，行化简后非零行数为 2，故 $\operatorname{rank}(A)=2$，$\mathbf{v}_3=\mathbf{v}_1+\mathbf{v}_2$。基取 $\{\mathbf{v}_1,\mathbf{v}_2\}$，$\dim\operatorname{span}\{\mathbf{v}_1,\dots,\mathbf{v}_4\}=2$。检验：4 个向量、秩 2，独立线性关系数为 $4-2=2$，即 $\mathbf{v}_3-\mathbf{v}_1-\mathbf{v}_2=\mathbf{0}$ 与 $\mathbf{v}_4-\mathbf{v}_1+\mathbf{v}_2=\mathbf{0}$，与秩一致。
+
+**习题.**
+
+- D1 求 $\mathbb{R}^3$ 中 $\mathbf{a}=(1,2,3)$、$\mathbf{b}=(2,4,6)$、$\mathbf{c}=(1,0,1)$ 张成空间的维数与一组基。
+- D2 设 $\mathcal{C}=((2,0),(0,3))$，求 $\mathbf{x}=(4,6)$ 在 $\mathcal{C}$ 下的坐标。
+- D2 设 $\mathcal{B}=((1,1),(1,-1))$，$\mathcal{C}=((1,0),(0,1))$，写出 $P_{\mathcal{C}\leftarrow\mathcal{B}}$ 并验证 $\mathbf{x}=(2,0)$ 的坐标换算。
+- D3 证明维数为 $n$ 的空间中任意 $n+1$ 个向量线性相关。
+
+**习题答案.**
+
+1. $\mathbf{b}=2\mathbf{a}$，秩为 2；$\{\mathbf{a},\mathbf{c}\}$ 线性无关，构成一组基，维数 2。
+2. 坐标满足 $2c_1=4$、$3c_2=6$，得 $[\mathbf{x}]_{\mathcal{C}}=(2,2)$。
+3. $P_{\mathcal{C}\leftarrow\mathcal{B}}=\begin{pmatrix}1&1\\1&-1\end{pmatrix}$。$[\mathbf{x}]_{\mathcal{B}}$ 满足 $c_1(1,1)+c_2(1,-1)=(2,0)$，解得 $(1,1)$；$P(1,1)^{\mathsf T}=(2,0)^{\mathsf T}$，与标准基坐标一致。
+4. 设向量组含 $n+1$ 个向量，坐标是 $\mathbb{R}^n$ 中 $n+1$ 个列向量，矩阵为 $n\times(n+1)$，秩至多 $n$，列向量线性相关。由坐标与向量的线性关系，原向量组线性相关。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出基变换与过渡矩阵的课堂推导。
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出矩阵秩、求解与范数函数在实现层的语义。
+
+### 1.3 线性映射与矩阵表示
+
+**定义.** 映射 $T:V\to W$ 为线性映射（linear map），当且仅当对任意 $\mathbf{u},\mathbf{v}\in V$ 与 $c\in\mathbb{R}$ 成立 $T(\mathbf{u}+\mathbf{v})=T(\mathbf{u})+T(\mathbf{v})$、$T(c\mathbf{u})=cT(\mathbf{u})$。设 $\mathcal{B}=(\mathbf{b}_1,\dots,\mathbf{b}_n)$ 为 $V$ 的基，$\mathcal{C}$ 为 $W$ 的基，$T$ 在 $\mathcal{C}\leftarrow\mathcal{B}$ 下的矩阵（matrix representation）为
+
+$$
+[T]_{\mathcal{C}\leftarrow\mathcal{B}}=\big([T(\mathbf{b}_1)]_{\mathcal{C}},\dots,[T(\mathbf{b}_n)]_{\mathcal{C}}\big).
+$$
+
+线性映射的核（kernel，null space）为 $\ker T=\{\mathbf{x}\in V\mid T(\mathbf{x})=\mathbf{0}\}$，像（image，range）为 $\operatorname{im}T=\{T(\mathbf{x})\mid \mathbf{x}\in V\}$。核的维数称为零化度（nullity），像的维数称为秩（rank）。
+
+**性质.**
+
+1. $T(\mathbf{0})=\mathbf{0}$。由 $T(\mathbf{0})=T(0\cdot\mathbf{0})=0\cdot T(\mathbf{0})$ 得。
+2. 复合映射对应矩阵乘法：$[S\circ T]_{\mathcal{D}\leftarrow\mathcal{B}}=[S]_{\mathcal{D}\leftarrow\mathcal{C}}[T]_{\mathcal{C}\leftarrow\mathcal{B}}$。
+3. $T$ 为单射当且仅当 $\ker T=\{\mathbf{0}\}$；$T$ 为满射当且仅当 $\operatorname{im}T=W$；有限维同维数下，单射、满射、可逆三者等价。
+4. 核是定义域的子空间，像是陪域的子空间。
+5. 坐标关系：$[T(\mathbf{x})]_{\mathcal{C}}=[T]_{\mathcal{C}\leftarrow\mathcal{B}}[\mathbf{x}]_{\mathcal{B}}$。
+
+**公式.** 设 $\mathbf{x}=\sum_j x_j\mathbf{b}_j$，由线性性
+
+$$
+T(\mathbf{x})=\sum_j x_j T(\mathbf{b}_j).
+$$
+
+取 $\mathcal{C}$ 坐标，得 $[T(\mathbf{x})]_{\mathcal{C}}=\sum_j x_j[T(\mathbf{b}_j)]_{\mathcal{C}}$，即矩阵与坐标向量的乘积。适用条件：$V,W$ 有限维且已选定有序基。量纲：矩阵元素与被映射向量的单位按 $T$ 的量纲换算，无量纲换算关系仅在两端同量纲时成立。
+
+**计算.** 设 $T:\mathbb{R}^2\to\mathbb{R}^2$，$T(x,y)=(x+2y,\ 3x-y)$，取标准基。则
+
+$$
+[T]=\begin{pmatrix}1&2\\3&-1\end{pmatrix},\qquad \ker T=\{\mathbf{0}\},\qquad \operatorname{rank}(T)=2.
+$$
+
+检验：$\det[T]=1\cdot(-1)-2\cdot3=-7\ne0$，矩阵可逆，映射为双射。
+
+**例题.** 设 $V=\mathbb{R}[x]_{\le2}$ 为次数不超过 2 的多项式空间，$T(p)=p'$ 为求导映射。取基 $\mathcal{B}=(1,x,x^2)$，求 $[T]_{\mathcal{B}\leftarrow\mathcal{B}}$、核与像。
+
+解：$T(1)=0$，$T(x)=1$，$T(x^2)=2x$。按 $\mathcal{B}$ 坐标排成列：
+
+$$
+[T]=\begin{pmatrix}0&1&0\\0&0&2\\0&0&0\end{pmatrix}.
+$$
+
+核由 $T(p)=0$ 得 $p$ 为常数多项式，$\ker T=\operatorname{span}\{1\}$，零化度 1。像为次数不超过 1 的多项式空间，$\dim\operatorname{im}T=2$。维数校验：$1+2=3=\dim V$。
+
+**习题.**
+
+- D1 设 $T(x,y,z)=(x-y,\ y-z)$，写出标准基下的矩阵并求秩。
+- D1 设 $T:\mathbb{R}^2\to\mathbb{R}^2$ 在标准基下矩阵为 $\begin{pmatrix}2&4\\1&2\end{pmatrix}$，求核与秩。
+- D2 设 $S(x,y)=(x+y,\ x-y)$、$T(x,y)=(2x,\ y)$，求 $[S\circ T]$ 与 $[T\circ S]$，判断两者是否相等。
+- D3 设 $T:V\to W$ 为线性映射，$\dim V=n$、$\dim W=m$，证明 $\dim\ker T+\dim\operatorname{im}T=n$。
+
+**习题答案.**
+
+1. 矩阵为 $2\times3$ 的 $\begin{pmatrix}1&-1&0\\0&1&-1\end{pmatrix}$，两行线性无关，秩 2，零化度 $3-2=1$。
+2. 矩阵行列式 $2\cdot2-4\cdot1=0$，秩 1。核满足 $2x+4y=0$ 与 $x+2y=0$，即 $x=-2y$，基 $(-2,1)$。
+3. $[S]=\begin{pmatrix}1&1\\1&-1\end{pmatrix}$，$[T]=\begin{pmatrix}2&0\\0&1\end{pmatrix}$。$[S][T]=\begin{pmatrix}2&1\\2&-1\end{pmatrix}$，$[T][S]=\begin{pmatrix}2&2\\1&-1\end{pmatrix}$，两者不相等，映射复合不满足交换律。
+4. 取 $\ker T$ 的基 $\mathbf{z}_1,\dots,\mathbf{z}_r$ 并扩充为 $V$ 的基 $\mathbf{z}_1,\dots,\mathbf{z}_r,\mathbf{u}_1,\dots,\mathbf{u}_{n-r}$。$T(\mathbf{u}_1),\dots,T(\mathbf{u}_{n-r})$ 张成 $\operatorname{im}T$ 且线性无关：若 $\sum a_iT(\mathbf{u}_i)=\mathbf{0}$，则 $T(\sum a_i\mathbf{u}_i)=\mathbf{0}$，$\sum a_i\mathbf{u}_i\in\ker T$，由基的线性无关性得系数全为零。故 $\dim\operatorname{im}T=n-r$，与 $\dim\ker T=r$ 相加得 $n$。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出线性映射矩阵表示与核像维数关系的讲授材料。
+- PyTorch torch.linalg（D73）：https://pytorch.org/docs/stable/linalg.html 。用途：给出批量矩阵运算、求解与范数的张量接口语义。
+
+### 1.4 秩、零空间与值域
+
+**定义.** 设 $A\in\mathbb{R}^{m\times n}$ 为矩阵，将其视为线性映射 $A:\mathbb{R}^n\to\mathbb{R}^m$，$\mathbf{x}\mapsto A\mathbf{x}$。
+
+- 列空间（column space）$C(A)=\{A\mathbf{x}\mid \mathbf{x}\in\mathbb{R}^n\}\subseteq\mathbb{R}^m$，即映射的值域，其维数定义为矩阵的秩（rank），记 $\operatorname{rank}(A)$。
+- 零空间（null space）$N(A)=\{\mathbf{x}\in\mathbb{R}^n\mid A\mathbf{x}=\mathbf{0}\}$，即映射的核，其维数称为零化度（nullity）。
+- 行空间（row space）$R(A)$ 为 $A$ 的行向量张成的 $\mathbb{R}^n$ 的子空间。
+
+**性质.**
+
+1. 秩-零化度定理：$\operatorname{rank}(A)+\operatorname{nullity}(A)=n$，$n$ 为列数。
+2. 秩等于行化简后的主元个数，等于线性无关的列数，等于线性无关的行数，即行秩等于列秩。
+3. 线性方程组 $A\mathbf{x}=\mathbf{b}$ 有解当且仅当 $\mathbf{b}\in C(A)$，等价于 $\operatorname{rank}(A)=\operatorname{rank}([A\mid\mathbf{b}])$。
+4. 有解时通解为 $\mathbf{x}=\mathbf{x}_p+\mathbf{z}$，其中 $\mathbf{x}_p$ 为一个特解，$\mathbf{z}\in N(A)$。
+5. $\operatorname{rank}(A)=\operatorname{rank}(A^{\mathsf T})$，故 $\operatorname{rank}(A)\le\min(m,n)$。
+6. $\operatorname{rank}(AB)\le\min(\operatorname{rank}A,\operatorname{rank}B)$。
+
+**公式.** 设 $A$ 行化简为 $R$，主元所在列构成列空间的一组基，自由变量对应零空间的参数。若主元列为 $j_1,\dots,j_r$，自由变量为其余 $n-r$ 个分量，则 $A\mathbf{x}=\mathbf{0}$ 的通解写成
+
+$$
+\mathbf{x}=\sum_{\text{自由变量 }f} t_f\,\mathbf{z}^{(f)},\qquad \mathbf{z}^{(f)}_{j_i}=-\frac{R_{i f}}{R_{i j_i}},\quad \mathbf{z}^{(f)}_{f'}=\delta_{ff'}.
+$$
+
+推导：令第 $f$ 个分量为 1、其余自由分量为 0，回代主元方程即得主元分量的取值；$n-r$ 个这样的向量线性无关并张成 $N(A)$。量纲：$\mathbf{x}$ 的分量单位与 $A\mathbf{x}$ 的右端单位一致。
+
+**计算.** 取
+
+$$
+A=\begin{pmatrix}1&2&3\\2&4&6\\1&1&1\end{pmatrix}.
+$$
+
+第 2 行等于第 1 行的 2 倍，消去；第 3 行减去第 1 行得 $(0,-1,-2)$。行化简结果
+
+$$
+R=\begin{pmatrix}1&2&3\\0&1&2\\0&0&0\end{pmatrix},\qquad \operatorname{rank}(A)=2,\qquad \operatorname{nullity}(A)=3-2=1.
+$$
+
+零空间：令 $x_3=1$，由第二行 $x_2=-2x_3=-2$，由第一行 $x_1=-2x_2-3x_3=4-3=1$，基为 $(1,-2,1)^{\mathsf T}$。列空间基取前两个主元列 $(1,2,1)^{\mathsf T}$ 与 $(2,4,1)^{\mathsf T}$。
+
+**例题.** 判断方程组 $A\mathbf{x}=\mathbf{b}$ 是否有解，并给出通解，其中
+
+$$
+A=\begin{pmatrix}1&2&3\\2&4&6\\1&1&1\end{pmatrix},\qquad \mathbf{b}=\begin{pmatrix}1\\2\\4\end{pmatrix}.
+$$
+
+解：增广矩阵行化简。第 2 行减第 1 行的 2 倍得 $(0,0,0\mid0)$，第 3 行减第 1 行得 $(0,-1,-2\mid3)$，交换并化简得
+
+$$
+\begin{pmatrix}1&2&3&1\\0&1&2&-3\\0&0&0&0\end{pmatrix}.
+$$
+
+系数矩阵秩 2，增广矩阵秩 2，有解。令 $x_3=t$，第二行给出 $x_2=-3-2t$，第一行给出 $x_1=1-2x_2-3x_3=1+6+4t-3t=7+t$。通解
+
+$$
+\mathbf{x}=\begin{pmatrix}7\\-3\\0\end{pmatrix}+t\begin{pmatrix}1\\-2\\1\end{pmatrix}.
+$$
+
+检验：取 $t=0$，$A\mathbf{x}=(1\cdot7+2\cdot(-3),\ 2\cdot7+4\cdot(-3),\ 7-3)=(1,2,4)=\mathbf{b}$。
+
+**习题.**
+
+- D1 求 $A=\begin{pmatrix}1&1&0\\0&1&1\\1&2&1\end{pmatrix}$ 的秩、零化度与零空间的一组基。
+- D2 判断 $A\mathbf{x}=\mathbf{b}$ 是否有解：$A$ 同上，$\mathbf{b}=(1,1,3)^{\mathsf T}$。
+- D2 设 $A$ 为 $4\times6$ 矩阵且 $\operatorname{rank}(A)=4$，求零化度与零空间维数。
+- D3 证明 $\operatorname{rank}(AB)\le\operatorname{rank}(A)$。
+
+**习题答案.**
+
+1. 第 3 行减第 1 行与第 2 行之和为 $(0,0,0)$，秩 2，零化度 1。令 $x_3=1$，第二行 $x_2=-1$，第一行 $x_1=1$，基 $(1,-1,1)^{\mathsf T}$。
+2. 增广矩阵第 3 行为前两行之和，右端 $1+1=2\ne3$，秩由 2 升为 3，无解。
+3. 零化度 $6-4=2$，零空间维数 2。
+4. $AB$ 的每一列都是 $A$ 的列向量的线性组合，故 $C(AB)\subseteq C(A)$，维数满足 $\dim C(AB)\le\dim C(A)$，即 $\operatorname{rank}(AB)\le\operatorname{rank}(A)$。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出秩、零空间与方程组解结构的讲授材料。
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出矩阵秩、求解与最小二乘函数的实现语义说明。
+
+### 1.5 内积、范数与正交投影
+
+**定义.** 内积（inner product）$\langle\mathbf{x},\mathbf{y}\rangle=\mathbf{x}^{\mathsf T}\mathbf{y}=\sum_i x_iy_i$，$\mathbf{x},\mathbf{y}\in\mathbb{R}^n$。由内积诱导范数 $\|\mathbf{x}\|_2=\sqrt{\langle\mathbf{x},\mathbf{x}\rangle}$。常用范数：$\|\mathbf{x}\|_1=\sum_i|x_i|$、$\|\mathbf{x}\|_\infty=\max_i|x_i|$。夹角 $\theta$ 满足 $\cos\theta=\dfrac{\langle\mathbf{x},\mathbf{y}\rangle}{\|\mathbf{x}\|_2\|\mathbf{y}\|_2}$，$\mathbf{x}\perp\mathbf{y}$ 当且仅当内积为零。
+
+设 $U\subseteq\mathbb{R}^n$ 为子空间，$A$ 的列构成 $U$ 的一组基。向量 $\mathbf{b}$ 在 $U$ 上的正交投影（orthogonal projection）为 $\mathbf{p}=P\mathbf{b}$，其中
+
+$$
+P=A(A^{\mathsf T}A)^{-1}A^{\mathsf T}.
+$$
+
+**性质.**
+
+1. Cauchy-Schwarz 不等式：$|\langle\mathbf{x},\mathbf{y}\rangle|\le\|\mathbf{x}\|_2\|\mathbf{y}\|_2$，等号成立当且仅当 $\mathbf{x},\mathbf{y}$ 线性相关。
+2. 三角不等式：$\|\mathbf{x}+\mathbf{y}\|_2\le\|\mathbf{x}\|_2+\|\mathbf{y}\|_2$。
+3. 投影矩阵满足 $P^2=P$（幂等）与 $P^{\mathsf T}=P$（对称）。
+4. 残差 $\mathbf{r}=\mathbf{b}-P\mathbf{b}$ 与 $U$ 中每个向量正交，即 $A^{\mathsf T}\mathbf{r}=\mathbf{0}$。
+5. $\mathbf{p}$ 是 $U$ 中与 $\mathbf{b}$ 距离最小的点：对任意 $\mathbf{u}\in U$，$\|\mathbf{b}-\mathbf{u}\|_2^2=\|\mathbf{b}-\mathbf{p}\|_2^2+\|\mathbf{p}-\mathbf{u}\|_2^2$。
+6. 当 $A$ 列满秩时 $A^{\mathsf T}A$ 可逆；列不满秩时投影仍唯一，矩阵表达式需改用伪逆。
+
+**公式.** 推导 $P^2=P$：
+
+$$
+P^2=A(A^{\mathsf T}A)^{-1}A^{\mathsf T}A(A^{\mathsf T}A)^{-1}A^{\mathsf T}=A(A^{\mathsf T}A)^{-1}A^{\mathsf T}=P.
+$$
+
+推导 $P^{\mathsf T}=P$：
+
+$$
+P^{\mathsf T}=\big(A(A^{\mathsf T}A)^{-1}A^{\mathsf T}\big)^{\mathsf T}=A\big((A^{\mathsf T}A)^{-1}\big)^{\mathsf T}A^{\mathsf T}=A(A^{\mathsf T}A)^{-1}A^{\mathsf T}=P,
+$$
+
+其中使用 $(A^{\mathsf T}A)$ 对称与逆的转置等于转置的逆。推导残差正交性：$\mathbf{r}=\mathbf{b}-P\mathbf{b}$，
+
+$$
+A^{\mathsf T}\mathbf{r}=A^{\mathsf T}\mathbf{b}-A^{\mathsf T}A(A^{\mathsf T}A)^{-1}A^{\mathsf T}\mathbf{b}=A^{\mathsf T}\mathbf{b}-A^{\mathsf T}\mathbf{b}=\mathbf{0}.
+$$
+
+适用条件：$A$ 列满秩，$\mathbb{R}$ 上标准内积。量纲：$\mathbf{p}$ 与 $\mathbf{b}$ 同单位，$\|\mathbf{r}\|_2$ 与 $\mathbf{b}$ 同单位。
+
+**计算.** 取 $A$ 的列为 $\mathbf{a}_1=(1,1,0)^{\mathsf T}$、$\mathbf{a}_2=(0,1,1)^{\mathsf T}$，$\mathbf{b}=(1,2,3)^{\mathsf T}$。
+
+$$
+A^{\mathsf T}A=\begin{pmatrix}2&1\\1&2\end{pmatrix},\qquad (A^{\mathsf T}A)^{-1}=\frac13\begin{pmatrix}2&-1\\-1&2\end{pmatrix},\qquad A^{\mathsf T}\mathbf{b}=\begin{pmatrix}3\\5\end{pmatrix}.
+$$
+
+系数 $\mathbf{c}=(A^{\mathsf T}A)^{-1}A^{\mathsf T}\mathbf{b}=\frac13(6-5,\ -3+10)^{\mathsf T}=(\tfrac13,\tfrac73)^{\mathsf T}$。投影
+
+$$
+\mathbf{p}=\tfrac13\mathbf{a}_1+\tfrac73\mathbf{a}_2=\left(\tfrac13,\ \tfrac13+\tfrac73,\ \tfrac73\right)^{\mathsf T}=\left(\tfrac13,\tfrac83,\tfrac73\right)^{\mathsf T}.
+$$
+
+残差 $\mathbf{r}=(1-\tfrac13,\ 2-\tfrac83,\ 3-\tfrac73)^{\mathsf T}=(\tfrac23,-\tfrac23,\tfrac23)^{\mathsf T}$，$\|\mathbf{r}\|_2=\sqrt{\tfrac{4}{9}\cdot3}=\tfrac{2\sqrt3}{3}\approx1.1547$。检验：$A^{\mathsf T}\mathbf{r}=(\tfrac23-\tfrac23,\ -\tfrac23+\tfrac23)^{\mathsf T}=\mathbf{0}$。
+
+**例题.** 已知 $\mathbf{x}=(1,2,2)^{\mathsf T}$、$\mathbf{y}=(2,1,0)^{\mathsf T}$，求 $\|\mathbf{x}\|_2$、$\|\mathbf{y}\|_2$、内积与夹角。
+
+解：$\|\mathbf{x}\|_2=\sqrt{1+4+4}=3$，$\|\mathbf{y}\|_2=\sqrt{4+1+0}=\sqrt5\approx2.2361$，内积 $1\cdot2+2\cdot1+2\cdot0=4$。
+
+$$
+\cos\theta=\frac{4}{3\sqrt5}=\frac{4}{6.7082}\approx0.5963,\qquad \theta\approx\arccos(0.5963)\approx53.4^\circ.
+$$
+
+检验：$|\cos\theta|\le1$ 成立；当 $\mathbf{y}$ 替换为 $-\mathbf{y}$ 时内积变为 $-4$，夹角为 $126.6^\circ$，余弦取负号，几何关系一致。
+
+**习题.**
+
+- D1 求 $\mathbf{x}=(3,-4)^{\mathsf T}$ 的 $\ell_1$、$\ell_2$、$\ell_\infty$ 范数。
+- D1 设 $A$ 的列为 $(1,0)^{\mathsf T}$，求 $\mathbf{b}=(3,4)^{\mathsf T}$ 的投影与残差范数。
+- D2 设 $A=\begin{pmatrix}1&0\\1&1\\0&1\end{pmatrix}$，$\mathbf{b}=(2,3,4)^{\mathsf T}$，求投影向量与残差。
+- D3 证明投影矩阵 $P$ 满足 $P^2=P$ 与 $P^{\mathsf T}=P$，并说明 $I-P$ 的几何作用。
+
+**习题答案.**
+
+1. $\ell_1=7$，$\ell_2=\sqrt{9+16}=5$，$\ell_\infty=4$。
+2. $A^{\mathsf T}A=1$，$P$ 为把第二分量清零的矩阵，$\mathbf{p}=(3,0)^{\mathsf T}$，$\mathbf{r}=(0,4)^{\mathsf T}$，$\|\mathbf{r}\|_2=4$。
+3. $A^{\mathsf T}A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$，逆为 $\frac13\begin{pmatrix}2&-1\\-1&2\end{pmatrix}$，$A^{\mathsf T}\mathbf{b}=(5,7)^{\mathsf T}$，系数 $(\tfrac13,\tfrac73)^{\mathsf T}$，$\mathbf{p}=(\tfrac13,\tfrac83,\tfrac73)^{\mathsf T}$，与按投影定义计算的结果一致；$\mathbf{r}=(2-\tfrac13,\ 3-\tfrac83,\ 4-\tfrac73)^{\mathsf T}=(\tfrac53,\tfrac13,\tfrac53)^{\mathsf T}$，$\|\mathbf{r}\|_2=\sqrt{\tfrac{25+1+25}{9}}=\tfrac{\sqrt{51}}{3}\approx2.3805$。
+4. 将 $P=A(A^{\mathsf T}A)^{-1}A^{\mathsf T}$ 代入，利用 $(A^{\mathsf T}A)^{-1}A^{\mathsf T}A=I$ 得 $P^2=P$；利用 $A^{\mathsf T}A$ 对称与逆的转置性质得 $P^{\mathsf T}=P$。$I-P$ 把向量投影到 $U$ 的正交补，且 $(I-P)^2=I-P$，$\mathbf{b}-P\mathbf{b}$ 为垂直分量。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出正交投影、最小二乘几何解释与投影矩阵性质的讲义。
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出最小二乘求解函数 lstsq 的返回结构与残差定义。
+
+## 第 2 章 矩阵分解
+
+### 2.1 特征值与特征向量
+
+**定义.** 设 $A\in\mathbb{R}^{n\times n}$。若存在标量 $\lambda\in\mathbb{C}$ 与非零向量 $\mathbf{v}\in\mathbb{C}^n$ 使
+
+$$
+A\mathbf{v}=\lambda\mathbf{v},
+$$
+
+则 $\lambda$ 为特征值（eigenvalue），$\mathbf{v}$ 为对应的特征向量（eigenvector）。特征多项式为 $p_A(\lambda)=\det(\lambda I-A)$，其根为特征值。特征值的代数重数（algebraic multiplicity）为根在特征多项式中的重数，几何重数为对应特征空间的维数 $\dim\ker(A-\lambda I)$。
+
+**性质.**
+
+1. $\sum_i\lambda_i=\operatorname{tr}(A)$，$\prod_i\lambda_i=\det(A)$，重数计入。
+2. 不同特征值对应的特征向量线性无关。
+3. 几何重数不超过代数重数；矩阵可对角化当且仅当每个特征值的几何重数等于代数重数，等价于存在 $n$ 个线性无关的特征向量。
+4. 实对称矩阵的特征值全为实数，且存在正交矩阵 $Q$ 使 $A=Q\Lambda Q^{\mathsf T}$，$\Lambda$ 为对角阵。
+5. 相似变换 $B=S^{-1}AS$ 保持特征多项式、特征值、迹与行列式。
+6. 三角矩阵的特征值为主对角元素。
+
+**公式.** 求特征值解 $\det(\lambda I-A)=0$；求特征向量解 $(A-\lambda I)\mathbf{v}=\mathbf{0}$。对 $2\times2$ 矩阵 $A=\begin{pmatrix}a&b\\c&d\end{pmatrix}$，
+
+$$
+p_A(\lambda)=\lambda^2-(a+d)\lambda+(ad-bc),
+$$
+
+判别式 $\Delta=(a-d)^2+4bc$，特征值 $\lambda_{1,2}=\dfrac{(a+d)\pm\sqrt{\Delta}}{2}$。适用条件：$A$ 为方阵。量纲：$\lambda$ 与 $A$ 的元素同量纲。
+
+**计算.** $A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$。
+
+$$
+\det(\lambda I-A)=\det\begin{pmatrix}\lambda-2&-1\\-1&\lambda-2\end{pmatrix}=(\lambda-2)^2-1=\lambda^2-4\lambda+3=(\lambda-1)(\lambda-3).
+$$
+
+$\lambda_1=3$：解 $(A-3I)\mathbf{v}=\mathbf{0}$，即 $-v_1+v_2=0$，特征向量 $(1,1)^{\mathsf T}$。$\lambda_2=1$：$v_1+v_2=0$，特征向量 $(1,-1)^{\mathsf T}$。校验：迹 $4=3+1$，行列式 $3=3\cdot1$。
+
+**例题.** 求 $A=\begin{pmatrix}0&1\\-2&-3\end{pmatrix}$ 的特征值与特征向量，并判断是否可对角化。
+
+解：$p_A(\lambda)=\lambda^2+3\lambda+2=(\lambda+1)(\lambda+2)$，$\lambda_1=-1$、$\lambda_2=-2$。
+
+$\lambda_1=-1$：$(A+I)\mathbf{v}=\begin{pmatrix}1&1\\-2&-2\end{pmatrix}\mathbf{v}=\mathbf{0}$，得 $v_1=-v_2$，向量 $(1,-1)^{\mathsf T}$。
+
+$\lambda_2=-2$：$(A+2I)\mathbf{v}=\begin{pmatrix}2&1\\-2&-1\end{pmatrix}\mathbf{v}=\mathbf{0}$，得 $2v_1=-v_2$，向量 $(1,-2)^{\mathsf T}$。
+
+两个特征值互异，特征向量线性无关，矩阵可对角化：
+
+$$
+A=\begin{pmatrix}1&1\\-1&-2\end{pmatrix}\begin{pmatrix}-1&0\\0&-2\end{pmatrix}\begin{pmatrix}1&1\\-1&-2\end{pmatrix}^{-1}.
+$$
+
+检验：$A(1,-1)^{\mathsf T}=(-1,1)^{\mathsf T}=(-1)(1,-1)^{\mathsf T}$，$A(1,-2)^{\mathsf T}=(-2,4)^{\mathsf T}=(-2)(1,-2)^{\mathsf T}$，两个特征对均满足定义。
+
+**习题.**
+
+- D1 求 $\begin{pmatrix}3&0\\0&-1\end{pmatrix}$ 的特征值与特征向量。
+- D1 求 $\begin{pmatrix}1&1\\0&2\end{pmatrix}$ 的特征值，并说明为何可直接读出。
+- D2 求 $\begin{pmatrix}0&-1\\1&0\end{pmatrix}$ 在实数域与复数域上的特征值。
+- D3 设 $A$ 为 $3\times3$ 矩阵，特征值为 $2,2,5$，$\operatorname{rank}(A-2I)$ 的可能取值是什么，并说明对应的可对角化条件。
+
+**习题答案.**
+
+1. 对角矩阵特征值为 3 与 $-1$，特征向量 $\mathbf{e}_1$ 与 $\mathbf{e}_2$。
+2. 上三角矩阵特征值为主对角元素 1 与 2；特征向量 $(1,0)^{\mathsf T}$ 与 $(1,1)^{\mathsf T}$。
+3. $p_A(\lambda)=\lambda^2+1$，实数域无根；复数域 $\lambda=\pm i$，特征向量 $(1,\mp i)^{\mathsf T}$。
+4. $\operatorname{rank}(A-2I)=3-\dim\ker(A-2I)$，几何重数取 1 或 2。几何重数为 2 时秩为 1，可对角化；几何重数为 1 时秩为 2，不可对角化。特征值 5 的几何重数为 1，故可对角化等价于特征值 2 的几何重数为 2。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出特征值、特征向量与对角化条件的课堂推导。
+- LAPACK（C18）：https://www.netlib.org/lapack/ 。用途：给出对称与非对称特征问题求解例程（syev、geev）的接口与算法说明。
+
+### 2.2 奇异值分解
+
+**定义.** 设 $A\in\mathbb{R}^{m\times n}$，秩 $r$。存在正交矩阵 $U\in\mathbb{R}^{m\times m}$、$V\in\mathbb{R}^{n\times n}$ 与对角矩阵 $\Sigma\in\mathbb{R}^{m\times n}$ 使
+
+$$
+A=U\Sigma V^{\mathsf T},\qquad \Sigma=\operatorname{diag}(\sigma_1,\dots,\sigma_r,0,\dots,0),
+$$
+
+$\sigma_1\ge\sigma_2\ge\cdots\ge\sigma_r>0$ 称为奇异值（singular value）。截断形式只保留前 $k\le r$ 项：$A_k=U_k\Sigma_kV_k^{\mathsf T}$。
+
+**性质.**
+
+1. $\sigma_i(A)=\sqrt{\lambda_i(A^{\mathsf T}A)}$，且 $A^{\mathsf T}A$ 半正定，特征值非负。
+2. $\operatorname{rank}(A)$ 等于非零奇异值个数。
+3. $\|A\|_2=\sigma_1$，$\|A\|_F=\sqrt{\sum_i\sigma_i^2}$。
+4. 条件数（condition number）$\kappa_2(A)=\sigma_1/\sigma_r$（$r=\operatorname{rank}$）；方阵可逆时 $\kappa_2(A)=\sigma_{\max}/\sigma_{\min}$。
+5. $U$ 的列是 $AA^{\mathsf T}$ 的特征向量，$V$ 的列是 $A^{\mathsf T}A$ 的特征向量；$\sigma_i>0$ 时 $A\mathbf{v}_i=\sigma_i\mathbf{u}_i$。
+6. SVD 在正交变换下不变：$\sigma_i(QA)=\sigma_i(A)$，$\sigma_i(AP)=\sigma_i(A)$。
+
+**公式.** 由 $A=U\Sigma V^{\mathsf T}$ 得 $A^{\mathsf T}A=V\Sigma^{\mathsf T}U^{\mathsf T}U\Sigma V^{\mathsf T}=V\Sigma^{\mathsf T}\Sigma V^{\mathsf T}$，即 $A^{\mathsf T}A$ 的正交对角化，$\Sigma^{\mathsf T}\Sigma$ 的对角元为 $\sigma_i^2$。适用条件：实数矩阵；复数矩阵改取共轭转置。量纲：$\sigma_i$ 与 $A$ 的元素同量纲，$\kappa_2$ 无量纲。
+
+**计算.** $A=\begin{pmatrix}1&2\\2&1\end{pmatrix}$。
+
+$$
+A^{\mathsf T}A=\begin{pmatrix}5&4\\4&5\end{pmatrix},\qquad \lambda=9,\ 1,\qquad \sigma_1=3,\ \sigma_2=1.
+$$
+
+$A^{\mathsf T}A$ 对应 $\lambda=9$ 的特征向量 $(1,1)^{\mathsf T}/\sqrt2$，对应 $\lambda=1$ 的特征向量 $(1,-1)^{\mathsf T}/\sqrt2$。于是
+
+$$
+V=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\qquad \Sigma=\begin{pmatrix}3&0\\0&1\end{pmatrix}.
+$$
+
+由 $\mathbf{u}_i=A\mathbf{v}_i/\sigma_i$ 计算左奇异向量：
+
+$$
+\mathbf{u}_1=\frac{A(1,1)^{\mathsf T}}{\sqrt2\cdot3}=\frac{(3,3)^{\mathsf T}}{3\sqrt2}=\frac{(1,1)^{\mathsf T}}{\sqrt2},\qquad
+\mathbf{u}_2=\frac{A(1,-1)^{\mathsf T}}{\sqrt2\cdot1}=\frac{(-1,1)^{\mathsf T}}{\sqrt2}.
+$$
+
+于是
+
+$$
+U=\frac{1}{\sqrt2}\begin{pmatrix}1&-1\\1&1\end{pmatrix},\qquad V=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix}.
+$$
+
+检验：先算 $U\Sigma=\frac{1}{\sqrt2}\begin{pmatrix}3&-1\\3&1\end{pmatrix}$，再右乘 $V$：
+
+$$
+U\Sigma V^{\mathsf T}=\frac12\begin{pmatrix}3&-1\\3&1\end{pmatrix}\begin{pmatrix}1&1\\1&-1\end{pmatrix}=\frac12\begin{pmatrix}2&4\\4&2\end{pmatrix}=\begin{pmatrix}1&2\\2&1\end{pmatrix}=A.
+$$
+
+$U$ 与 $V$ 的列均为单位正交向量：$\mathbf{u}_1^{\mathsf T}\mathbf{u}_2=\frac{1}{2}(1\cdot(-1)+1\cdot1)=0$，$\|\mathbf{u}_1\|_2=\|\mathbf{u}_2\|_2=1$，$V$ 同理。
+
+**例题.** 求 $A=\begin{pmatrix}3&0\\0&-2\\0&0\end{pmatrix}$ 的奇异值、秩与条件数。
+
+解：$A^{\mathsf T}A=\begin{pmatrix}9&0\\0&4\end{pmatrix}$，$\sigma_1=3$、$\sigma_2=2$，秩 2。$\kappa_2=3/2=1.5$。$\|A\|_2=3$，$\|A\|_F=\sqrt{9+4}=\sqrt{13}\approx3.6056$。检验：$A$ 为 $3\times2$，$\operatorname{rank}=2$ 与两个非零奇异值一致。
+
+**习题.**
+
+- D1 求 $A=\begin{pmatrix}2&0\\0&0\end{pmatrix}$ 的奇异值与秩。
+- D1 设 $\sigma=(6,3,0)$，求 $\|A\|_2$、$\|A\|_F$ 与非零秩。
+- D2 求 $A=\begin{pmatrix}0&2\\2&0\end{pmatrix}$ 的 SVD。
+- D3 设 $A$ 为 $1000\times1000$ 矩阵，$\sigma_1=10$、$\sigma_{1000}=10^{-4}$，求 $\kappa_2$ 及相对误差放大因子的量级。
+
+**习题答案.**
+
+1. $A^{\mathsf T}A=\operatorname{diag}(4,0)$，$\sigma_1=2$，秩 1。
+2. $\|A\|_2=6$，$\|A\|_F=\sqrt{36+9}=\sqrt{45}\approx6.7082$，非零秩 2。
+3. $A^{\mathsf T}A=4I$，奇异值均为 2，$\Sigma=\operatorname{diag}(2,2)$。取 $V=I$ 时 $A=U\Sigma$，故 $U=A\Sigma^{-1}=\tfrac12\begin{pmatrix}0&2\\2&0\end{pmatrix}=\begin{pmatrix}0&1\\1&0\end{pmatrix}$，$U$ 正交。检验：$U\Sigma V^{\mathsf T}=2U=\begin{pmatrix}0&2\\2&0\end{pmatrix}=A$。
+4. $\kappa_2=10/10^{-4}=10^5$；输入相对误差 $\varepsilon$ 在解中可放大到约 $\kappa_2\varepsilon=10^5\varepsilon$，单精度 $\varepsilon\approx6\times10^{-8}$ 时放大后约 $6\times10^{-3}$。
+
+引用资料：
+
+- MIT 18.06 线性代数（B07）：https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ 。用途：给出 SVD 的几何解释与与特征分解关系的讲授材料。
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出 svd、cond、norm 函数的返回结构与截断参数语义。
+
+### 2.3 低秩近似与 Eckart-Young 定理
+
+**定义.** 设 $A\in\mathbb{R}^{m\times n}$ 的 SVD 为 $A=\sum_{i=1}^{r}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\mathsf T}$。秩 $k$ 截断近似（rank-$k$ approximation）为
+
+$$
+A_k=\sum_{i=1}^{k}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\mathsf T}=U_k\Sigma_kV_k^{\mathsf T},\qquad k\le r.
+$$
+
+**性质.** Eckart-Young 定理：对任意满足 $\operatorname{rank}(B)\le k$ 的矩阵 $B$，
+
+$$
+\|A-A_k\|_F\le\|A-B\|_F,\qquad \|A-A_k\|_2\le\|A-B\|_2,
+$$
+
+即 $A_k$ 在 Frobenius 范数与谱范数下同时为最优秩 $k$ 近似。
+
+1. 误差的显式表达：
+
+$$
+\|A-A_k\|_F^2=\sum_{i=k+1}^{r}\sigma_i^2,\qquad \|A-A_k\|_2=\sigma_{k+1}\ (\text{当 }k<r).
+$$
+
+2. 误差随 $k$ 单调不增，且 $\|A-A_r\|_F=0$。
+3. 最优近似矩阵的奇异值为 $\sigma_1,\dots,\sigma_k$，其余为零，故近似后秩恰为 $k$（当 $\sigma_k>0$）。
+4. 当奇异值衰减快时，小 $k$ 即可获得小误差；衰减速度由谱分布决定，与矩阵元素的具体排列无关。
+
+**公式.** 谱范数结论的证明。设 $B$ 的秩不超过 $k$，则 $\dim\ker B\ge n-k$。取子空间 $W=\operatorname{span}\{\mathbf{v}_1,\dots,\mathbf{v}_{k+1}\}$，$\dim W=k+1$。两个子空间维数之和 $(n-k)+(k+1)=n+1>n$，故存在非零向量 $\mathbf{z}\in\ker B\cap W$。令 $\|\mathbf{z}\|_2=1$，则 $B\mathbf{z}=\mathbf{0}$，且 $\mathbf{z}=\sum_{i=1}^{k+1}c_i\mathbf{v}_i$，
+
+$$
+\|A-B\|_2\ge\|(A-B)\mathbf{z}\|_2=\|A\mathbf{z}\|_2=\sqrt{\sum_{i=1}^{k+1}\sigma_i^2c_i^2}\ge\sigma_{k+1}\sqrt{\sum_{i=1}^{k+1}c_i^2}=\sigma_{k+1}.
+$$
+
+$A_k$ 达到该下界：$(A-A_k)\mathbf{v}_{k+1}=\sigma_{k+1}\mathbf{u}_{k+1}$，且对 $i>k$ 均有 $\sigma_i\le\sigma_{k+1}$，故 $\|A-A_k\|_2=\sigma_{k+1}$。Frobenius 结论的证明使用奇异值的扰动不等式 $\sigma_i(B)\le\sigma_i(A)+\|A-B\|_2$，逐项相减后对 $i>k$ 求和，得 $\sum_{i>k}\sigma_i(A)^2\le\|A-B\|_F^2$。适用条件：$A$ 为实矩阵，$k<r$。量纲：误差与 $A$ 的元素同量纲。
+
+**计算.** 设奇异值谱为 $\sigma=(5,3,1,0.5,0.2)$，$r=5$。
+
+- $k=2$：$\|A-A_2\|_F=\sqrt{1^2+0.5^2+0.2^2}=\sqrt{1.29}\approx1.1358$，$\|A-A_2\|_2=1$。
+- $k=3$：$\|A-A_3\|_F=\sqrt{0.25+0.04}=\sqrt{0.29}\approx0.5385$，$\|A-A_3\|_2=0.5$。
+- $k=4$：$\|A-A_4\|_F=0.2$，$\|A-A_4\|_2=0.2$。
+
+存储量核算：原矩阵 $m\times n$ 个元素；秩 $k$ 近似存 $U_k$（$mk$）、$\Sigma_k$（$k$）、$V_k$（$nk$），共 $k(m+n+1)$ 个元素。取 $m=n=4096$、$k=64$，原矩阵 $16{,}777{,}216$ 个元素，近似为 $64\times8193=524{,}352$ 个元素，占比 $3.13\%$。
+
+**例题.** 设 $A$ 为 $1024\times1024$ 矩阵，奇异值满足 $\sigma_i=2^{-i}$（$i=1,\dots,1024$）。取 $k=10$，求 $\|A-A_k\|_F$ 与压缩比。
+
+解：$\sigma_{11}=2^{-11}\approx4.8828\times10^{-4}$。误差
+
+$$
+\|A-A_{10}\|_F=\sqrt{\sum_{i=11}^{1024}2^{-2i}}\approx\sqrt{\frac{2^{-22}}{1-2^{-2}}}=\frac{2^{-11}}{\sqrt{0.75}}\approx5.638\times10^{-4}.
+$$
+
+存储：原矩阵 $1{,}048{,}576$ 个元素；近似 $10\times(1024+1024+1)=20{,}490$ 个元素，占比 $1.95\%$。检验：误差相对 $\|A\|_F\approx\sqrt{1/(1-0.25)}=\sqrt{1.3333}\approx1.1547$ 的比例约为 $4.88\times10^{-4}$，与 $\sigma_{11}/\sigma_1$ 同量级。
+
+**习题.**
+
+- D1 设 $\sigma=(4,2,0.5)$，求 $\|A-A_1\|_F$ 与 $\|A-A_1\|_2$。
+- D1 设 $A$ 为 $m=n=2048$，$k=32$，求低秩近似的存储占比。
+- D2 设 $\sigma_i=3^{-i}$，$r=8$，求 $k=3$ 时的 Frobenius 误差的平方。
+- D3 说明当 $\sigma_k$ 与 $\sigma_{k+1}$ 接近时，取 $k$ 与取 $k+1$ 的误差差异，并给出选择 $k$ 的判据。
+
+**习题答案.**
+
+1. $\|A-A_1\|_F=\sqrt{4+0.25}=\sqrt{4.25}\approx2.0616$；$\|A-A_1\|_2=\sigma_2=2$。
+2. 原矩阵 $2048^2=4{,}194{,}304$ 个元素；近似 $32\times(2048+2048+1)=131{,}104$ 个元素，占比 $3.13\%$。
+3. 误差平方 $=\sum_{i=4}^{8}3^{-2i}=3^{-8}+3^{-10}+3^{-12}+3^{-14}+3^{-16}$。以 $3^{-8}\approx1.5242\times10^{-4}$ 为主项，总和约 $1.5425\times10^{-4}$。
+4. 两值接近时，增加一个奇异值带来的误差下降为 $\sigma_{k+1}^2$，而存储增加 $m+n+1$ 个元素。判据可取 $\sigma_{k+1}/\sigma_1$ 小于给定阈值（例如 $10^{-2}$），或要求 $\sigma_{k+1}^2$ 小于允许的误差平方预算。
+
+引用资料：
+
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出 svd 的 full_matrices 参数与截断重构的数组语义。
+- LAPACK（C18）：https://www.netlib.org/lapack/ 。用途：给出行列式与奇异值分解例程（gesvd、gesdd）的算法分工与复杂度说明。
+
+### 2.4 QR 分解与最小二乘
+
+**定义.** 设 $A\in\mathbb{R}^{m\times n}$ 列满秩。QR 分解（QR decomposition）为
+
+$$
+A=QR,\qquad Q\in\mathbb{R}^{m\times n}\ \text{列正交}\ (Q^{\mathsf T}Q=I_n),\qquad R\in\mathbb{R}^{n\times n}\ \text{上三角}.
+$$
+
+最小二乘问题（least squares）为
+
+$$
+\min_{\mathbf{x}\in\mathbb{R}^n}\ \|A\mathbf{x}-\mathbf{b}\|_2^2,\qquad \mathbf{b}\in\mathbb{R}^m.
+$$
+
+**性质.**
+
+1. Gram-Schmidt 过程逐列正交化得到 $Q$ 与 $R$：$R_{ij}=\mathbf{q}_i^{\mathsf T}\mathbf{a}_j$（$i<j$），$R_{jj}=\|\mathbf{a}_j-\sum_{i<j}R_{ij}\mathbf{q}_i\|_2$。
+2. Householder 变换实现 QR 时，正交变换保持 2-范数，数值稳定性优于显式求 $A^{\mathsf T}A$。
+3. 正规方程（normal equations）$A^{\mathsf T}A\mathbf{x}=A^{\mathsf T}\mathbf{b}$ 的解满足 $A^{\mathsf T}(\mathbf{b}-A\mathbf{x})=\mathbf{0}$，残差与列空间正交。
+4. QR 解法：把 $\mathbf{b}$ 分解为 $\mathbf{b}=QQ^{\mathsf T}\mathbf{b}+(\mathbf{b}-QQ^{\mathsf T}\mathbf{b})$。第二项与 $Q$ 的列空间正交，也与 $A$ 的列空间正交，与 $\mathbf{x}$ 无关；于是 $\|A\mathbf{x}-\mathbf{b}\|_2^2=\|R\mathbf{x}-Q^{\mathsf T}\mathbf{b}\|_2^2+\|\mathbf{b}-QQ^{\mathsf T}\mathbf{b}\|_2^2$，最小化左端等价于解上三角方程组 $R\mathbf{x}=Q^{\mathsf T}\mathbf{b}$，无需形成 $A^{\mathsf T}A$。
+5. 条件数关系：$\kappa_2(A^{\mathsf T}A)=\kappa_2(A)^2$，正规方程使条件数平方放大；QR 保持 $\kappa_2(A)$。
+6. 复杂度：Householder QR 约 $2mn^2-\tfrac23n^3$ 次浮点运算；回代约 $n^2$ 次。
+
+**公式.** 正规方程的推导。设 $f(\mathbf{x})=\|A\mathbf{x}-\mathbf{b}\|_2^2=(A\mathbf{x}-\mathbf{b})^{\mathsf T}(A\mathbf{x}-\mathbf{b})$，展开得
+
+$$
+f(\mathbf{x})=\mathbf{x}^{\mathsf T}A^{\mathsf T}A\mathbf{x}-2\mathbf{b}^{\mathsf T}A\mathbf{x}+\mathbf{b}^{\mathsf T}\mathbf{b}.
+$$
+
+梯度 $\nabla f=2A^{\mathsf T}A\mathbf{x}-2A^{\mathsf T}\mathbf{b}$，令其为零得 $A^{\mathsf T}A\mathbf{x}=A^{\mathsf T}\mathbf{b}$。二阶矩阵 $A^{\mathsf T}A$ 半正定，列满秩时正定，驻点即全局最小点。适用条件：$A$ 列满秩。量纲：$\mathbf{x}$ 的分量单位与 $\mathbf{b}$ 相同，$R$ 的元素与 $A$ 相同。
+
+**计算.** 取 $A$ 的列 $\mathbf{a}_1=(1,1,0)^{\mathsf T}$、$\mathbf{a}_2=(1,0,1)^{\mathsf T}$。Gram-Schmidt：
+
+$$
+\mathbf{q}_1=\frac{(1,1,0)^{\mathsf T}}{\sqrt2},\qquad R_{12}=\mathbf{q}_1^{\mathsf T}\mathbf{a}_2=\frac{1}{\sqrt2},\qquad
+\mathbf{a}_2-R_{12}\mathbf{q}_1=\left(\tfrac12,-\tfrac12,1\right)^{\mathsf T},
+$$
+
+其范数 $\sqrt{\tfrac14+\tfrac14+1}=\sqrt{\tfrac32}$，故
+
+$$
+Q=\begin{pmatrix}\tfrac{1}{\sqrt2}&\tfrac{1}{\sqrt6}\\[2pt]\tfrac{1}{\sqrt2}&-\tfrac{1}{\sqrt6}\\[2pt]0&\tfrac{2}{\sqrt6}\end{pmatrix},\qquad
+R=\begin{pmatrix}\sqrt2&\tfrac{1}{\sqrt2}\\[2pt]0&\sqrt{\tfrac32}\end{pmatrix}.
+$$
+
+检验：$Q$ 的列正交，$Q^{\mathsf T}Q=I_2$；$R_{11}^2=\|\mathbf{a}_1\|_2^2=2$；$R_{12}^2+R_{22}^2=\tfrac12+\tfrac32=2=\|\mathbf{a}_2\|_2^2$。
+
+用该分解求 $\mathbf{b}=(1,2,3)^{\mathsf T}$ 的最小二乘解：$Q^{\mathsf T}\mathbf{b}=\left(\tfrac{3}{\sqrt2},\ \tfrac{5}{\sqrt6}\right)^{\mathsf T}$。回代：
+
+$$
+\sqrt{\tfrac32}\,x_2=\frac{5}{\sqrt6}\ \Rightarrow\ x_2=\frac{5}{\sqrt6}\cdot\sqrt{\tfrac23}=\frac53,\qquad
+\sqrt2\,x_1=\frac{3}{\sqrt2}-\frac{1}{\sqrt2}\cdot\frac53\ \Rightarrow\ x_1=\frac{3}{2}-\frac{5}{6}=\frac23.
+$$
+
+解为 $\mathbf{x}=(\tfrac23,\tfrac53)^{\mathsf T}$。检验：正规方程 $A^{\mathsf T}A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$、$A^{\mathsf T}\mathbf{b}=(3,4)^{\mathsf T}$，解得 $x_1=\tfrac23$、$x_2=\tfrac53$，一致。
+
+**例题.** 设 $A$ 的条件数为 $10^4$，使用正规方程与 QR 两种解法，估算解的条件数。
+
+解：正规方程矩阵 $A^{\mathsf T}A$ 的条件数为 $\kappa_2(A)^2=10^8$。设输入数据的相对扰动为 $\varepsilon=10^{-7}$（单精度量级），正规方程解的相对误差上界约为 $10^8\cdot10^{-7}=10$；QR 解法的相对误差上界约为 $10^4\cdot10^{-7}=10^{-3}$。检验：$10^{-3}$ 与 $10$ 相差四个数量级，与 $\kappa_2(A)$ 的平方关系一致。
+
+**习题.**
+
+- D1 对 $A=\begin{pmatrix}1&0\\0&1\\1&0\end{pmatrix}$ 求 QR 分解。
+- D2 用上题的 $Q,R$ 求 $\mathbf{b}=(1,2,3)^{\mathsf T}$ 的最小二乘解。
+- D2 设 $A$ 为 $m\times n$ 且 $m\gg n$，写出 Householder QR 的浮点运算量，并取 $m=10^6$、$n=10^3$ 计算。
+- D3 证明 $\kappa_2(A^{\mathsf T}A)=\kappa_2(A)^2$（$A$ 列满秩）。
+
+**习题答案.**
+
+1. $A$ 的列为 $(1,0,1)^{\mathsf T}$ 与 $(0,1,0)^{\mathsf T}$，两者已正交。归一化得 $Q=\begin{pmatrix}\tfrac{1}{\sqrt2}&0\\0&1\\\tfrac{1}{\sqrt2}&0\end{pmatrix}$，$R=\begin{pmatrix}\sqrt2&0\\0&1\end{pmatrix}$。
+2. $Q^{\mathsf T}\mathbf{b}=\left(\tfrac{1+3}{\sqrt2},\ 2\right)^{\mathsf T}=(2\sqrt2,\ 2)^{\mathsf T}$；解 $R\mathbf{x}=Q^{\mathsf T}\mathbf{b}$ 得 $x_2=2$、$x_1=\tfrac{2\sqrt2}{\sqrt2}=2$，$\mathbf{x}=(2,2)^{\mathsf T}$。检验：$A\mathbf{x}=(2,2,2)^{\mathsf T}$，残差 $\mathbf{r}=(-1,0,1)^{\mathsf T}$；$A^{\mathsf T}\mathbf{r}=(-1+1,\ 0)^{\mathsf T}=\mathbf{0}$，$\|\mathbf{r}\|_2=\sqrt2\approx1.4142$。
+3. 运算量 $2mn^2-\tfrac23n^3$。代入 $m=10^6$、$n=10^3$：$2\times10^6\times10^6=2\times10^{12}$，$\tfrac23\times10^9\approx6.67\times10^8$，合计约 $2.0\times10^{12}$ 次浮点运算。
+4. 由 SVD $A=U\Sigma V^{\mathsf T}$ 得 $A^{\mathsf T}A=V\Sigma^2V^{\mathsf T}$，奇异值为 $\sigma_i^2$，最大与最小奇异值之比为 $(\sigma_{\max}/\sigma_{\min})^2$，即 $\kappa_2(A)^2$。
+
+引用资料：
+
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出 qr 与 lstsq 的返回结构、模式参数与残差定义。
+- LAPACK（C18）：https://www.netlib.org/lapack/ 。用途：给出 geqrf、orgqr、gels 例程的分步职责与工作区参数。
+
+### 2.5 Cholesky 分解与正定性
+
+**定义.** 对称矩阵 $A\in\mathbb{R}^{n\times n}$ 为对称正定矩阵（symmetric positive definite，SPD），当且仅当对任意非零 $\mathbf{x}\in\mathbb{R}^n$ 成立 $\mathbf{x}^{\mathsf T}A\mathbf{x}>0$。Cholesky 分解为
+
+$$
+A=LL^{\mathsf T},
+$$
+
+其中 $L$ 为下三角矩阵，对角元 $l_{jj}>0$。
+
+**性质.**
+
+1. $A$ 为 SPD 当且仅当其所有顺序主子式（leading principal minors）为正，即 $\det(A_{1:k,1:k})>0$（$k=1,\dots,n$）。
+2. SPD 矩阵的特征值全为正，且 $\det A=\prod_j l_{jj}^2>0$。
+3. Cholesky 分解存在且唯一（对角元取正）。
+4. 计算复杂度约 $\tfrac13n^3$ 次浮点运算，为 LU 分解的一半。
+5. $A$ 列满秩时 $A^{\mathsf T}A$ 为 SPD，可用于最小二乘的正规方程求解。
+6. Cholesky 分解不引入主元交换，数值稳定性依赖正定性；正定性失效时计算中出现负数开方。
+
+**公式.** 由 $A=LL^{\mathsf T}$ 逐元素比较。$A_{ij}=\sum_{k=1}^{\min(i,j)}l_{ik}l_{jk}$。对 $i=j$：
+
+$$
+A_{jj}=\sum_{k=1}^{j-1}l_{jk}^2+l_{jj}^2\ \Rightarrow\ l_{jj}=\sqrt{A_{jj}-\sum_{k=1}^{j-1}l_{jk}^2}.
+$$
+
+对 $i>j$：
+
+$$
+A_{ij}=\sum_{k=1}^{j-1}l_{ik}l_{jk}+l_{ij}l_{jj}\ \Rightarrow\ l_{ij}=\frac{A_{ij}-\sum_{k=1}^{j-1}l_{ik}l_{jk}}{l_{jj}}.
+$$
+
+按列顺序计算：先算 $l_{jj}$，再算该列下方元素。适用条件：$A$ 为 SPD。量纲：$l_{jj}$ 与 $A_{jj}$ 的平方根同量纲。
+
+**计算.** 取
+
+$$
+A=\begin{pmatrix}4&12&-16\\12&37&-43\\-16&-43&98\end{pmatrix}.
+$$
+
+第一列：$l_{11}=\sqrt4=2$，$l_{21}=12/2=6$，$l_{31}=-16/2=-8$。
+
+第二列：$l_{22}=\sqrt{37-6^2}=\sqrt{1}=1$，$l_{32}=(-43-(-8)(6))/1=(-43+48)/1=5$。
+
+第三列：$l_{33}=\sqrt{98-(-8)^2-5^2}=\sqrt{98-64-25}=\sqrt9=3$。于是
+
+$$
+L=\begin{pmatrix}2&0&0\\6&1&0\\-8&5&3\end{pmatrix}.
+$$
+
+检验：$LL^{\mathsf T}$ 的 $(1,1)$ 元为 $4$；$(1,2)$ 元为 $2\cdot6=12$；$(2,2)$ 元为 $36+1=37$；$(3,3)$ 元为 $64+25+9=98$；$(2,3)$ 元为 $6\cdot(-8)+1\cdot5=-43$，与 $A$ 一致。
+
+**例题.** 判断 $A=\begin{pmatrix}2&-1\\-1&2\end{pmatrix}$ 是否正定，并求 Cholesky 分解。
+
+解：顺序主子式 $\det(A_{1:1})=2>0$，$\det A=4-1=3>0$，两个主子式为正，$A$ 正定。
+
+分解：$l_{11}=\sqrt2\approx1.4142$，$l_{21}=-1/\sqrt2\approx-0.7071$，$l_{22}=\sqrt{2-\tfrac12}=\sqrt{\tfrac32}\approx1.2247$。
+
+$$
+L=\begin{pmatrix}\sqrt2&0\\-\tfrac{1}{\sqrt2}&\sqrt{\tfrac32}\end{pmatrix}.
+$$
+
+检验：$LL^{\mathsf T}$ 的 $(2,2)$ 元为 $\tfrac12+\tfrac32=2$，$(1,2)$ 元为 $\sqrt2\cdot(-\tfrac{1}{\sqrt2})=-1$，一致。特征值校验：$A$ 的特征值为 1 与 3，均为正。
+
+**习题.**
+
+- D1 判断 $A=\begin{pmatrix}1&2\\2&1\end{pmatrix}$ 是否正定。
+- D1 求 $A=\begin{pmatrix}9&0\\0&4\end{pmatrix}$ 的 Cholesky 分解。
+- D2 求 $A=\begin{pmatrix}4&2\\2&5\end{pmatrix}$ 的 Cholesky 分解。
+- D3 证明列满秩矩阵 $A$ 对应的 $A^{\mathsf T}A$ 为正定矩阵。
+
+**习题答案.**
+
+1. 顺序主子式 $1>0$，$\det A=1-4=-3<0$，不满足正定性；$A$ 的特征值为 3 与 $-1$。
+2. $l_{11}=3$，$l_{21}=0$，$l_{22}=2$，$L=\operatorname{diag}(3,2)$。
+3. $l_{11}=2$，$l_{21}=1$，$l_{22}=\sqrt{5-1}=2$，$L=\begin{pmatrix}2&0\\1&2\end{pmatrix}$。检验：$LL^{\mathsf T}=\begin{pmatrix}4&2\\2&1+4\end{pmatrix}=\begin{pmatrix}4&2\\2&5\end{pmatrix}$。
+4. 对任意非零 $\mathbf{x}$，$\mathbf{x}^{\mathsf T}A^{\mathsf T}A\mathbf{x}=\|A\mathbf{x}\|_2^2\ge0$；等号成立当且仅当 $A\mathbf{x}=\mathbf{0}$。$A$ 列满秩，$A\mathbf{x}=\mathbf{0}$ 只有零解，与 $\mathbf{x}\ne\mathbf{0}$ 矛盾，故二次型严格为正，$A^{\mathsf T}A$ 正定。
+
+引用资料：
+
+- LAPACK（C18）：https://www.netlib.org/lapack/ 。用途：给出 potrf、potrs 例程的分解与回代接口，以及正定性检测的返回码约定。
+- NumPy 线性代数例程（D33）：https://numpy.org/doc/stable/reference/routines.linalg.html 。用途：给出 cholesky 的下三角返回约定与 cholesky 失败异常。
+
+## 第 3 章 张量、形状与神经网络计算
+
+### 3.1 张量形状与步长
+
+**定义.** 张量（tensor）在本文中指多维数组。形状（shape）是各维长度组成的元组 $(s_0,s_1,\dots,s_{d-1})$，元素个数为 $\prod_i s_i$。步长（stride）是沿某一维下标加 1 时，线性地址增加的存储单元数，记 $\mathrm{st}_i$。设存储基址为 $b$，元素 $(i_0,\dots,i_{d-1})$ 的线性地址为
+
+$$
+\mathrm{addr}(i_0,\dots,i_{d-1})=b+\sum_{i=0}^{d-1} i_i\,\mathrm{st}_i.
+$$
+
+若存在步长集合使上式对所有下标成立，且不同元素的地址互不相同，则称张量为连续（contiguous）；行主序连续张量满足
+
+$$
+\mathrm{st}_i=\prod_{j=i+1}^{d-1}s_j,\qquad \mathrm{st}_{d-1}=1.
+$$
+
+**性质.**
+
+1. 连续张量的步长由形状唯一确定，且 $\mathrm{st}_0$ 等于后若干维长度之积。
+2. 转置（transpose）交换两个维度的形状与步长，不移动存储中的数据。
+3. 切片的形状为各维切片长度，步长为原步长乘以切片步幅（step），基址偏移为各维起始下标与步长乘积之和。
+4. 广播（broadcasting）通过把长度 1 的维步长置 0 实现，不复制数据。
+5. `reshape` 在目标形状可由原步长表达时返回视图，否则复制为新存储。
+6. 判断连续性：按维度从末尾向前检查，若每个维的步长等于其后各维长度之积，则连续。
+
+**公式.** 转置后步长的计算：设原形状 $(s_0,\dots,s_{d-1})$、步长 $(\mathrm{st}_0,\dots,\mathrm{st}_{d-1})$，交换第 $p$ 与第 $q$ 维后，形状为 $(\dots,s_q,\dots,s_p,\dots)$，步长为 $(\dots,\mathrm{st}_q,\dots,\mathrm{st}_p,\dots)$，其余维不变。基址与元素总数不变，地址公式对下标重排后仍成立，故转置为视图操作。适用条件：任意步长表示的张量。量纲：步长单位为元素个数，地址单位为存储单元，换算系数为元素字节数。
+
+**计算.** 形状 $(2,3,4)$ 的连续张量，行主序步长为 $(3\cdot4,\ 4,\ 1)=(12,4,1)$。元素 $(1,2,3)$ 的线性地址为 $0+1\cdot12+2\cdot4+3\cdot1=23$，是第 24 个元素。
+
+转置第 0、1 维后形状 $(3,2,4)$，步长 $(4,12,1)$。判断连续性：按 $(3,2,4)$ 连续应得 $(8,4,1)$，实际步长 $(4,12,1)$ 不匹配，故转置结果非连续。
+
+切片 $[\!:,::2,\!:]$ 的形状 $(2,2,4)$，步长 $(12,8,1)$，基址偏移 $0$；元素 $(1,1,2)$ 的地址为 $12+8+2=22$。
+
+图 3-1 给出形状 $(2,3)$、步长 $(3,1)$ 的地址排布。
+
+```text
+下标 (i0,i1)      线性地址       存储顺序
+(0,0) (0,1) (0,2)   0 1 2       [a b c]
+(1,0) (1,1) (1,2)   3 4 5       [d e f]
+地址 = 0 + i0*3 + i1*1
+```
+
+图 3-1 行主序张量的地址计算。横轴为第二维下标，纵轴为第一维下标；假设基址为 0、元素占一个存储单元。
+
+**例题.** 已知张量形状 $(4,5)$、步长 $(5,1)$，依次执行转置与切片 $[1:3,\ ::2]$，写出结果的形状、步长、基址偏移，并判断是否连续。
+
+解：转置后形状 $(5,4)$、步长 $(1,5)$。切片第一维取 $1,2$（长度 2），步幅 1；第二维取 $0,2$（长度 2），步幅 2。
+
+- 形状：$(2,2)$。
+- 步长：$(1\cdot1,\ 5\cdot2)=(1,10)$。
+- 基址偏移：$1\cdot1+0\cdot10=1$。
+
+连续形状 $(2,2)$ 应得步长 $(2,1)$，实际 $(1,10)$，步长之和远大于元素个数，非连续，访问按转置顺序跳转。
+
+检验：结果元素 $(0,0)$ 的地址为 $1$，对应原张量坐标 $(0,1)$，地址 $0\cdot5+1=1$；结果元素 $(1,1)$ 在原张量中坐标为 $(2,2)$，地址 $2\cdot5+2=12$，与按结果步长计算的 $1+1\cdot1+1\cdot10=12$ 一致。
+
+**习题.**
+
+- D1 形状 $(3,4,5)$ 的连续张量，写出步长。
+- D1 形状 $(6,7)$、步长 $(7,1)$ 的张量转置后，写出形状与步长，并判断连续性。
+- D2 形状 $(2,3,4)$、步长 $(12,4,1)$ 的张量取切片 $[\!:,1:3,\!:]$，写出形状、步长、基址偏移。
+- D2 判断形状 $(4,4)$、步长 $(1,4)$ 的张量是否连续，并说明对应哪种索引变换。
+- D3 说明 `reshape` 在步长 $(1,4)$ 的形状 $(4,4)$ 张量上执行时是否需要复制，并给出判据。
+
+**习题答案.**
+
+1. 步长 $(4\cdot5,\ 5,\ 1)=(20,5,1)$。
+2. 形状 $(7,6)$，步长 $(1,7)$；连续应得 $(6,1)$，不连续。
+3. 形状 $(2,2,4)$，步长 $(12,4,1)$，基址偏移 $1\cdot4=4$。
+4. 步长 $(1,4)$ 对应列主序，连续形状 $(4,4)$ 应得 $(4,1)$，不连续；该步长对应转置。
+5. 判据为按目标形状从末尾向前，检查每维步长是否等于其后各维长度之积。$(1,4)$ 不满足，需复制；复制后按目标形状生成连续步长，元素顺序按地址升序排列。
+
+引用资料：
+
+- PyTorch（C01）：https://github.com/pytorch/pytorch 。用途：给出 TensorImpl 中 shape、stride、storage_offset 的字段定义与视图创建逻辑；引用模块：c10/core/TensorImpl.h。
+- PyTorch C++ 前端（D66）：https://pytorch.org/cppdocs/ 。用途：给出 C++ 张量接口中 sizes、strides、contiguous 的语义说明。
+
+### 3.2 广播规则
+
+**定义.** 广播（broadcasting）是形状不同的两个张量进行逐元素运算时的维度扩展规则。对齐方式为从末尾维度开始逐维比较。对第 $i$ 维，设两个操作数长度分别为 $a_i$ 与 $b_i$：若 $a_i=b_i$，结果长度为 $a_i$；若 $a_i=1$，结果长度为 $b_i$，第一操作数在该维按步长 0 扩展；若 $b_i=1$，结果长度为 $a_i$，第二操作数按步长 0 扩展；其余情况形状不兼容，运算报错。缺失的前置维度按长度 1 处理。
+
+**性质.**
+
+1. 广播结果的形状为各维长度的逐点最大值。
+2. 步长为 0 的维在地址计算中不贡献偏移，同一存储元素被多次读取，不产生新存储。
+3. 逐元素运算的输出通常分配新存储；输入端的广播视图不复制。
+4. 广播可交换：交换两个操作数不改变结果形状。
+5. 广播兼容性可判定：逐维检查 $a_i=b_i$ 或 $a_i=1$ 或 $b_i=1$。
+6. 显式复制（`broadcast_to` 后接复制操作）会按结果形状分配存储，访存量按结果元素数计算。
+
+**公式.** 结果形状 $s_i=\max(a_i,b_i)$，在兼容条件下成立。操作数地址映射为
+
+$$
+\mathrm{addr}_A(i_0,\dots,i_{d-1})=b_A+\sum_{k}\big(i_k \bmod a_k\big)\,\mathrm{st}^{A}_{k},\qquad \mathrm{st}^{A}_{k}=0\ \text{当}\ a_k=1,
+$$
+
+其中 $i_k\bmod a_k$ 在 $a_k=1$ 时恒为 0。推导：长度 1 的维只有一个合法下标 0，任意结果下标 $i_k$ 都必须映射到该元素，映射函数取模 $a_k$ 后恒为 0，等价于步长 0。量纲：地址单位为元素个数，与步长一致。
+
+**计算.** 形状 $(2,1,4)$ 与 $(3,1)$ 广播：末尾对齐后比较，第一操作数维为 $(2,1,4)$，第二为 $(1,3,1)$。
+
+- 第 3 维：$4$ 与 $1$，结果 4。
+- 第 2 维：$1$ 与 $3$，结果 3。
+- 第 1 维：$2$ 与 $1$，结果 2。
+
+结果形状 $(2,3,4)$，元素数 $24$。第一操作数连续步长为 $(4,4,1)$，广播后为 $(4,0,1)$；第二操作数形状 $(3,1)$ 连续步长 $(1,1)$，补齐为 $(1,3,1)$ 后步长 $(3,1,1)$，广播后为 $(0,1,0)$。两个输入实际占用的元素数分别为 $2\cdot1\cdot4=8$ 与 $3\cdot1=3$，输出写入 24 个元素。
+
+**例题.** 判断形状 $(5,1,3)$ 与 $(4,3)$ 能否广播，给出结果形状与任一侧的步长。
+
+解：补齐第二操作数为 $(1,4,3)$。逐维比较：$5$ 与 $1$ 兼容，结果 5；$1$ 与 $4$ 兼容，结果 4；$3$ 与 $3$ 相等，结果 3。结果形状 $(5,4,3)$。
+
+设第一操作数连续步长 $(3,3,1)$，广播后为 $(3,0,1)$；第二操作数连续步长 $(3,1)$，补齐为 $(1,4,3)$ 后步长 $(12,3,1)$，广播后为 $(0,3,1)$。检验：结果元素 $(4,3,2)$ 在第一操作数中映射为 $(4,0,2)$，地址 $4\cdot3+0+2=14$，在原 15 个元素范围内；在第二操作数中映射为 $(0,3,2)$，地址 $0+3\cdot3+2=11$，在原 12 个元素范围内。
+
+**习题.**
+
+- D1 判断 $(3,1)$ 与 $(1,4)$ 是否可广播，给出结果形状。
+- D1 判断 $(2,3)$ 与 $(3,2)$ 是否可广播。
+- D2 形状 $(4,1,5)$ 与 $(1,6,1)$ 广播，写出结果形状与两操作数广播后的步长（原步长按连续排布）。
+- D3 计算广播后逐元素相加的读取元素数与写入元素数，取第一操作数 $(4,1,5)$、第二操作数 $(1,6,1)$。
+
+**习题答案.**
+
+1. 可广播，结果形状 $(3,4)$。
+2. 末尾维 $3$ 与 $2$ 不等且均非 1，不可广播。
+3. 结果形状 $(4,6,5)$。第一操作数连续步长 $(5,5,1)$，广播后 $(5,0,1)$；第二操作数连续步长 $(6,1,1)$，广播后 $(0,1,0)$。
+4. 读取 $4\cdot1\cdot5+1\cdot6\cdot1=20+6=26$ 个元素（按实际存储计），写入 $4\cdot6\cdot5=120$ 个元素；若按地址访问次数计，读取为 $120+120=240$ 次，其中重复读取不增加存储占用。
+
+引用资料：
+
+- PyTorch（C01）：https://github.com/pytorch/pytorch 。用途：给出广播维度推断与步长置 0 的实现；引用模块：aten/src/ATen/ExpandUtils.cpp。
+- PyTorch C++ 前端（D66）：https://pytorch.org/cppdocs/ 。用途：给出 expand、broadcast 相关张量接口的形状与步长语义。
+
+### 3.3 矩阵乘法的浮点运算量与访存强度
+
+**定义.** 通用矩阵乘法（general matrix multiplication，GEMM）计算 $C=\alpha AB+\beta C$，其中 $A\in\mathbb{R}^{M\times K}$、$B\in\mathbb{R}^{K\times N}$、$C\in\mathbb{R}^{M\times N}$。浮点运算量（floating point operations，FLOPs）按一次乘法加一次加法计为 2 次运算。算术强度（arithmetic intensity）为浮点运算量与访存字节数之比：
+
+$$
+I=\frac{\text{FLOPs}}{\text{Bytes}}\quad[\text{FLOP/byte}].
+$$
+
+**性质.**
+
+1. 稠密 GEMM 的运算量为 $2MKN$。
+2. 按每个元素只从主存读取一次计，访存字节数为 $(MK+KN+MN)\,b$，$b$ 为元素字节数。
+3. 方阵情形 $M=N=K=n$ 时，$I=\dfrac{2n^3}{3n^2b}=\dfrac{2n}{3b}$，算术强度随规模线性增长。
+4. 实际实现的访存量高于下界，因为分块之间需要重复搬运；分块的作用是把重复搬运限制在容量较小的层级。
+5. 当 $I$ 低于硬件的算力/带宽比（machine balance）时，性能受带宽限制；高于该比值时受算力限制。
+6. 批量 GEMM（batched GEMM）在批次维上重复上述计算，运算量与访存量均按批次数线性放大。
+
+**公式.** 运算量推导：输出有 $MN$ 个元素，每个元素需要 $K$ 次乘加，每次乘加计 2 次浮点运算，故
+
+$$
+\text{FLOPs}=2MKN.
+$$
+
+访存下界推导：计算过程中 $A$ 的每个元素被 $N$ 次使用、$B$ 的每个元素被 $M$ 次使用、$C$ 的每个元素写一次，若所有复用都发生在缓存内，主存流量为 $(MK+KN+MN)b$。于是
+
+$$
+I=\frac{2MKN}{(MK+KN+MN)b}.
+$$
+
+适用条件：稠密、无稀疏结构、元素为定点宽度的浮点数。量纲：FLOP/byte，字节数含读写两侧。
+
+**计算.** 取 $M=N=K=4096$、$b=2$（16 位浮点）。
+
+$$
+\text{FLOPs}=2\cdot4096^3=2\cdot6.8719\times10^{10}=1.3744\times10^{11}.
+$$
+
+$$
+\text{Bytes}=(3\cdot4096^2)\cdot2=3\cdot16{,}777{,}216\cdot2=100{,}663{,}296\approx100.66\ \text{MB}.
+$$
+
+$$
+I=\frac{1.3744\times10^{11}}{1.0066\times10^{8}}\approx1365\ \text{FLOP/byte}.
+$$
+
+若硬件算力为 $300$ TFLOP/s、带宽为 $3$ TB/s，机器平衡点为 $300\times10^{12}/(3\times10^{12})=100$ FLOP/byte。$1365>100$，该规模下的 GEMM 属于算力受限。
+
+**例题.** 一层前馈网络对批次 $B=32$、隐藏维 $d=4096$、中间维 $f=16384$ 做两次矩阵乘法：$XW_1$ 与 $HW_2$。求该层的 FLOPs 与权重的访存字节数（16 位浮点）。
+
+解：第一次 $M=B$、$N=f$、$K=d$，运算量 $2\cdot32\cdot4096\cdot16384=2\cdot2.1475\times10^{9}=4.2950\times10^{9}$。第二次 $M=B$、$N=d$、$K=f$，运算量同为 $4.2950\times10^{9}$。合计 $8.59\times10^{9}$ FLOP。
+
+权重元素数 $d\cdot f+f\cdot d=2\cdot4096\cdot16384=1.3422\times10^{8}$，字节数 $2.6844\times10^{8}\approx268.44$ MB。激活访存为 $B(d+f+d)$ 个元素，约 $32\cdot36864\cdot2=2.36$ MB，远小于权重。
+
+检验：权重访存主导总流量，算术强度约为 $8.59\times10^{9}/2.71\times10^{8}\approx31.7$ FLOP/byte，低于 100 的机器平衡点，批量为 32 时该层受带宽限制。
+
+**习题.**
+
+- D1 求 $M=1024$、$N=1024$、$K=1024$、$b=2$ 时的 FLOPs 与访存下界。
+- D1 求上题的算术强度，并与机器平衡点 100 比较。
+- D2 取 $B=1$、$d=f=4096$，重复例题的两次矩阵乘法，求 FLOPs 与算术强度。
+- D3 说明批量从 1 增大到 32 时算术强度的变化，并解释变化来源。
+
+**习题答案.**
+
+1. FLOPs $=2\cdot1024^3=2.1475\times10^{9}$；字节数 $3\cdot1024^2\cdot2=6{,}291{,}456\approx6.29$ MB。
+2. $I=2.1475\times10^{9}/6.2915\times10^{6}\approx341.3$，高于平衡点 100，属于算力受限。
+3. 每次矩阵乘法 $2\cdot1\cdot4096\cdot4096=3.3554\times10^{7}$，两次合计 $6.7109\times10^{7}$ FLOP；权重元素数 $2\cdot4096^2=3.3554\times10^{7}$，字节数约 $67.1$ MB，$I\approx1.0$。
+4. 权重流量与批量无关，激活流量按批量线性增加。批量增大时运算量线性增加而权重流量不变，算术强度随之上升；当激活流量追平权重流量后，增长趋缓。
+
+引用资料：
+
+- CUTLASS（C07）：https://github.com/NVIDIA/cutlass 。用途：给出 GEMM 分块与张量核心调用的工程实现参考。
+- CUDA C++ 最佳实践指南（D39）：https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/ 。用途：给出算术强度与带宽瓶颈判定的官方说明。
+
+### 3.4 注意力机制的运算与显存
+
+**定义.** 缩放点积注意力（scaled dot-product attention）为
+
+$$
+\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d}}\right)V,
+$$
+
+其中 $Q\in\mathbb{R}^{L\times d}$、$K\in\mathbb{R}^{L\times d}$、$V\in\mathbb{R}^{L\times d}$，$L$ 为序列长度，$d$ 为单头维度。多头注意力把 $d$ 划分为 $H$ 个头，每头维度 $d_h=d/H$，并对 $B$ 个样本批量计算。
+
+**性质.**
+
+1. 分数矩阵 $S=QK^{\mathsf T}$ 的形状为 $L\times L$，其元素数与 $L^2$ 成正比，与 $d$ 无关。
+2. 运算量由两部分组成：$QK^{\mathsf T}$ 与 $SV$ 各为 $2BHL^2d_h$ 次浮点运算，softmax 约 $5BHL^2$ 次。
+3. 显存中分数矩阵的元素数为 $BHL^2$；按 16 位存储，字节数为 $2BHL^2$。
+4. 序列长度加倍时，运算量与分数矩阵显存均变为 4 倍。
+5. 分块计算（tiling）把分数矩阵切成块并在片上完成 softmax 归一化，避免把完整的 $L\times L$ 矩阵写入主存，运算量不变。
+6. 注意力权重的低秩近似与稀疏化改变运算量阶数，稠密实现保持 $O(L^2)$。
+
+**公式.** 单头运算量：
+
+$$
+F_{\text{QK}}=2L^2d_h,\qquad F_{\text{softmax}}\approx5L^2,\qquad F_{\text{AV}}=2L^2d_h.
+$$
+
+批量多头合计：
+
+$$
+F_{\text{attn}}=BH\left(4L^2d_h+5L^2\right)=4BHL^2\frac{d}{H}+5BHL^2=4BL^2d+5BHL^2.
+$$
+
+推导：$QK^{\mathsf T}$ 是 $L\times d_h$ 与 $d_h\times L$ 的矩阵乘法，按矩阵乘法的运算量公式得 $2L^2d_h$；$SV$ 是 $L\times L$ 与 $L\times d_h$ 的矩阵乘法，得 $2L^2d_h$；softmax 对 $L^2$ 个元素做减最大值、指数、求和、除法，每元素约 5 次运算。量纲：FLOPs 与 $L^2d$ 同量纲。
+
+**计算.** 取 $B=8$、$H=32$、$L=4096$、$d=128$。
+
+$$
+F_{\text{QK}}=2\cdot8\cdot32\cdot4096^2\cdot128=2\cdot8\cdot32\cdot1.6777\times10^{7}\cdot128=1.0995\times10^{12}.
+$$
+
+$F_{\text{AV}}$ 同值，$F_{\text{softmax}}=5\cdot8\cdot32\cdot1.6777\times10^{7}=2.1475\times10^{10}$。合计约 $2.2205\times10^{12}$ FLOP，即约 2.22 TFLOP。
+
+分数矩阵元素数 $BHL^2=8\cdot32\cdot1.6777\times10^{7}=4.2950\times10^{9}$，16 位存储字节数为 $8.59$ GB。
+
+**例题.** 序列长度从 1024 增加到 4096，其余参数不变，求注意力运算量与分数矩阵显存的倍数。
+
+解：运算量中含 $L^2$ 的项按 $(4096/1024)^2=16$ 倍增长，总量约 16 倍。显存 $BHL^2$ 同样按 16 倍增长。取 $B=8$、$H=32$、$d=128$：$L=1024$ 时分数矩阵为 $8\cdot32\cdot1024^2=2.6844\times10^{8}$ 个元素，16 位存储约 0.5369 GB；$L=4096$ 时为 $4.2950\times10^{9}$ 个元素，约 8.59 GB，比值恰为 16。
+
+检验：$L=1024$ 的运算量 $F_{\text{QK}}=2\cdot8\cdot32\cdot1{,}048{,}576\cdot128=6.8719\times10^{10}$，乘以 16 得 $1.0995\times10^{12}$，与 $L=4096$ 的结果一致。
+
+**习题.**
+
+- D1 取 $B=1$、$H=32$、$L=2048$、$d=128$，求 $F_{\text{QK}}$ 与分数矩阵显存字节数。
+- D1 取 $L=8192$、其余同上，求分数矩阵显存，并说明是否超出单卡 80 GB。
+- D2 设 $d=4096$、$H=32$，求单头维度，并说明 $F_{\text{attn}}$ 中 softmax 项与矩阵乘项的比例。
+- D3 说明分块注意力为何不改变 FLOPs 却降低显存占用。
+
+**习题答案.**
+
+1. $F_{\text{QK}}=2\cdot1\cdot32\cdot2048^2\cdot128=3.4359\times10^{10}$ FLOP；元素数 $32\cdot4{,}194{,}304=1.3422\times10^{8}$，字节数 $2.6844\times10^{8}\approx268.44$ MB。
+2. 元素数 $32\cdot8192^2=2.1475\times10^{9}$，字节数 $4.2950\times10^{9}\approx4.29$ GB，未超出 80 GB；若 $B=8$ 则为 34.36 GB，仍可容纳，但加上其他激活后余量有限。
+3. $d_h=4096/32=128$。矩阵乘项 $4BL^2d$，softmax 项 $5BHL^2$，比值 $4d/(5H)=4\cdot4096/(5\cdot32)=102.4$，softmax 项约占 1\%。
+4. 分块计算把 $Q,K,V$ 按行块载入片上存储，分数块在片上完成归一化后立即与 $V$ 块相乘并累加，完整的 $L\times L$ 矩阵不落主存；每个输出元素仍需全部 $K$ 与 $V$，乘加次数与稠密实现相同。
+
+引用资料：
+
+- Attention Is All You Need（P04）：https://arxiv.org/abs/1706.03762 。用途：给出缩放点积注意力的定义与多头划分方式。
+- FlashAttention（P23）：https://arxiv.org/abs/2205.14135 。用途：给出分块 softmax 与显存流量下降的推导。
+
+### 3.5 低秩适配的计算与存储
+
+**定义.** 低秩适配（low-rank adaptation，LoRA）在冻结原权重 $W_0\in\mathbb{R}^{d\times k}$ 的条件下，为每层引入可训练的低秩增量
+
+$$
+W=W_0+\frac{\alpha}{r}BA,\qquad B\in\mathbb{R}^{d\times r},\quad A\in\mathbb{R}^{r\times k},\quad r\ll\min(d,k),
+$$
+
+$\alpha$ 为缩放常数。前向计算为 $y=W_0x+\frac{\alpha}{r}B(Ax)$。
+
+**性质.**
+
+1. 可训练参数量为 $r(d+k)$，原权重参数量为 $dk$，比例为 $r(d+k)/(dk)$。
+2. 当 $d=k=n$ 时比例为 $2r/n$。
+3. 推理阶段可把增量合并进原权重，合并后前向计算量与原始层相同，不增加延迟。
+4. 合并后的权重 $W$ 与原权重同形状，存储不增加。
+5. 训练阶段额外运算量为每 token $2dr+2rk$ 次浮点运算，远小于全量微调的 $2dk$（对单 token 前向）。
+6. 秩 $r$ 增大时表达能力增强，参数量与额外运算量线性增加。
+
+**公式.** 参数量比例：
+
+$$
+\frac{r(d+k)}{dk}=\frac{r}{k}+\frac{r}{d}.
+$$
+
+当 $d=k=n$ 时等于 $2r/n$。前向额外运算量推导：$Ax$ 为 $r\times k$ 与 $k\times1$ 的矩阵向量乘，运算量 $2rk$；$B(Ax)$ 为 $d\times r$ 与 $r\times1$，运算量 $2dr$。适用条件：$r\le\min(d,k)$。量纲：参数量为个数，比例无量纲。
+
+**计算.** 取 $d=k=4096$、$r=16$。
+
+$$
+\text{比例}=\frac{16\cdot8192}{4096^2}=\frac{131{,}072}{16{,}777{,}216}=0.007813=0.7813\%.
+$$
+
+16 位存储：低秩参数 $131{,}072\cdot2=262{,}144$ 字节 $\approx0.25$ MB；原权重 $33{,}554{,}432$ 字节 $\approx32$ MB。
+
+额外运算量：每 token $2\cdot4096\cdot16+2\cdot16\cdot4096=131{,}072+131{,}072=262{,}144$ FLOP；原层每 token 为 $2\cdot4096^2=33{,}554{,}432$ FLOP，比例 $0.7813\%$。
+
+**例题.** 设 $d=4096$、$k=4096$、$r=64$，求可训练参数量、占原权重比例，以及合并后一次前向的运算量。
+
+解：参数量 $64\cdot8192=524{,}288$，比例 $524{,}288/16{,}777{,}216=3.125\%$。
+
+合并后 $W=W_0+\frac{\alpha}{r}BA$，$W$ 为 $4096\times4096$。一次前向对单 token 的运算量为 $2\cdot4096^2=33{,}554{,}432$ FLOP，与未合并时相同。
+
+检验：合并操作本身需要计算 $BA$，运算量 $2\cdot4096\cdot64\cdot4096=2.1475\times10^{9}$ FLOP，为一次性开销，按推理请求数摊销。
+
+**习题.**
+
+- D1 取 $d=2048$、$k=2048$、$r=8$，求参数量比例。
+- D1 取 $d=4096$、$k=1024$、$r=16$，求参数量与比例。
+- D2 取 $d=k=4096$、$r=16$，求训练阶段每 token 额外运算量与原层运算量之比。
+- D3 说明合并后推理不增加延迟的原因，并给出合并的一次性运算量公式。
+
+**习题答案.**
+
+1. 参数量 $8\cdot4096=32{,}768$，原权重 $2048^2=4{,}194{,}304$，比例 $0.7813\%$。
+2. 参数量 $16\cdot(4096+1024)=16\cdot5120=81{,}920$，原权重 $4096\cdot1024=4{,}194{,}304$，比例 $1.953\%$。
+3. 额外 $262{,}144$ FLOP，原层 $33{,}554{,}432$ FLOP，比例 $0.7813\%$。
+4. 合并把增量写入原权重，前向只剩一次 $d\times k$ 与 $k\times1$ 的矩阵向量乘，运算量与原始层相同；合并运算量为 $2dkr$。
+
+引用资料：
+
+- PyTorch（C01）：https://github.com/pytorch/pytorch 。用途：给出线性层权重布局与矩阵乘法的实现路径；引用模块：torch/nn/modules/linear.py。
+- PyTorch torch.linalg（D73）：https://pytorch.org/docs/stable/linalg.html 。用途：给出矩阵乘法、批量矩阵乘与范数的张量接口语义。
+
+## 第 4 章 数据布局、分块与 BLAS
+
+### 4.1 BLAS 三层接口与计算特征
+
+**定义.** BLAS（Basic Linear Algebra Subprograms）按运算的数据规模分为三层。
+
+- 第一层（Level 1）：向量与向量运算，如 $y\leftarrow\alpha x+y$（AXPY）、点积、范数。输入输出共 $O(n)$ 个元素，运算量 $O(n)$。
+- 第二层（Level 2）：矩阵与向量运算，如 $y\leftarrow\alpha Ax+\beta y$（GEMV）、三角求解。数据 $O(n^2)$，运算量 $O(n^2)$。
+- 第三层（Level 3）：矩阵与矩阵运算，如 $C\leftarrow\alpha AB+\beta C$（GEMM）。数据 $O(n^2)$，运算量 $O(n^3)$。
+
+**性质.**
+
+1. 第一层每读取一个元素做常数次运算，算术强度为常数。
+2. 第二层读取 $n^2$ 量级数据、做 $n^2$ 量级运算，算术强度趋于常数 $2/b$。
+3. 第三层复用次数随维度增长，算术强度随 $n$ 线性增长，是唯一能持续接近峰值算力的层。
+4. 三层接口的划分依据为运算量与数据量的阶，不依据元素类型。
+5. 同一数学运算可由不同层实现，性能差异来自访存复用，不来自运算次数。
+6. 混合精度 GEMM 的运算量仍按 2 次运算计，字节数按实际位宽计算，算术强度随之改变。
+
+**公式.** 以方阵规模 $n$、元素字节数 $b$ 计算。
+
+- GEMV：$y=Ax$，运算量 $2n^2$，数据量 $(n^2+n+n)b$，算术强度
+
+$$
+I_{\text{GEMV}}=\frac{2n^2}{(n^2+2n)b}\approx\frac{2}{b}.
+$$
+
+- GEMM：运算量 $2n^3$，数据量 $(3n^2)b$，算术强度
+
+$$
+I_{\text{GEMM}}=\frac{2n^3}{3n^2b}=\frac{2n}{3b}.
+$$
+
+推导：GEMV 中 $A$ 的每个元素参与一次乘加，复用次数为 1；GEMM 中 $A$ 的每个元素参与 $n$ 次乘加，复用次数为 $n$，故运算量相对数据量的阶提高一阶。适用条件：稠密运算、无缓存复用。量纲：FLOP/byte。
+
+**计算.** 取 $n=4096$、$b=2$。
+
+GEMV：$2n^2=2\cdot16{,}777{,}216=3.3554\times10^{7}$ FLOP；数据量 $(n^2+2n)b=(16{,}777{,}216+8192)\cdot2=33{,}570{,}816$ 字节 $\approx33.57$ MB；$I\approx1.0$ FLOP/byte。
+
+GEMM：$2n^3=1.3744\times10^{11}$ FLOP；数据量 $3n^2b=100{,}663{,}296$ 字节 $\approx100.66$ MB；$I\approx1365$ FLOP/byte。
+
+比值 $1365/1.0\approx1365$，与 $n/3=1365.3$ 一致：GEMM 的算术强度是 GEMV 的 $n/3$ 倍。
+
+**例题.** 判断下列运算属于哪一层，并估算 $n=2048$、$b=2$ 时的算术强度：$y=Ax$、$C=AB$、$y=\alpha x+y$。
+
+解：$y=Ax$ 为 GEMV，第二层，$I\approx2/b=1$。$C=AB$ 为 GEMM，第三层，$I=2n/(3b)=2\cdot2048/(3\cdot2)=682.7$。$y=\alpha x+y$ 为 AXPY，第一层，读取 $x$ 与 $y$、写回 $y$，共 $3n$ 个元素，运算 $2n$ 次，$I\approx2/(3b)=0.333$。
+
+检验：三层算术强度依次为 0.333、1.0、682.7，第一层与第二层为常数，第三层随 $n$ 增长，与性质 1 至 3 一致。
+
+**习题.**
+
+- D1 取 $n=512$、$b=4$，求 GEMM 的算术强度。
+- D1 取 $n=4096$、$b=1$，求 GEMV 的算术强度。
+- D2 设某层包含一次 GEMV 与一次 GEMM，规模均为 $n=1024$、$b=2$，求两者运算量的比值。
+- D3 说明第一层与第二层算术强度均为常数，二者数值差异的来源。
+
+**习题答案.**
+
+1. $I=2\cdot512/(3\cdot4)=85.33$ FLOP/byte。
+2. $I\approx2/b=2$ FLOP/byte。
+3. GEMV 运算量 $2n^2$，GEMM 运算量 $2n^3$，比值 $1/n=1/1024\approx9.77\times10^{-4}$。
+4. 第一层读取 $x$ 与 $y$ 并写回 $y$，共 $3n$ 个元素，数据量 $3nb$，运算量 $2n$，$I\approx2/(3b)$；第二层读取 $A$ 后对每个元素完成一次乘加，$I\approx2/b$。差异来自第二层对同一元素同时完成乘与加，第一层需要读写两个向量。
+
+引用资料：
+
+- cuBLAS 文档（D41）：https://docs.nvidia.com/cuda/cublas/ 。用途：给出三层 BLAS 接口在 GPU 上的参数约定与批处理调用方式。
+- CUDA C++ 最佳实践指南（D39）：https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/ 。用途：给出算术强度、合并访存与块大小调优的官方说明。
+
+### 4.2 分块与缓存复用
+
+**定义.** 分块（blocking，tiling）是把矩阵划分为子块，使子块与累加器能放入片上存储，从而在片上完成多次乘加的计算组织方式。对 $C=AB$ 取块尺寸 $M_b\times N_b\times K_b$，外层循环遍历块索引，内层在片上完成 $C_{ij}\mathrel{+}=A_{ik}B_{kj}$。
+
+**性质.**
+
+1. 分块不改变运算量，只改变数据搬运次数。
+2. 子块 $A_{ik}$ 与 $B_{kj}$ 在计算 $C_{ij}$ 时被复用 $N_b$ 次与 $M_b$ 次。
+3. 块尺寸受片上存储容量约束：三个子块与累加器需同时驻留。
+4. 块尺寸增大时算术强度上升，但超过容量后发生溢出，性能下降。
+5. 寄存器分块（register tiling）把每个线程的累加器划分为 $r_m\times r_n$ 个元素，进一步减少对共享存储的访问。
+6. 最优块尺寸由存储层级容量、访问粒度与并行度共同决定，与矩阵元素值无关。
+
+**公式.** 设块内计算 $C_{ij}=A_{ik}B_{kj}$，$A_{ik}$ 为 $M_b\times K_b$、$B_{kj}$ 为 $K_b\times N_b$、$C_{ij}$ 为 $M_b\times N_b$。块内运算量 $2M_bN_bK_b$，块内主存数据量 $(M_bK_b+K_bN_b+M_bN_b)b$，算术强度
+
+$$
+I_{\text{block}}=\frac{2M_bN_bK_b}{(M_bK_b+K_bN_b+M_bN_b)b}.
+$$
+
+当 $M_b=N_b=K_b=t$ 时，
+
+$$
+I_{\text{block}}=\frac{2t^3}{3t^2b}=\frac{2t}{3b}.
+$$
+
+该式与把整个矩阵视为单个块时的形式相同，规模由 $n$ 变为块尺寸 $t$，说明有效算力由块尺寸决定。适用条件：块内数据可驻留于目标存储层级。量纲：FLOP/byte。
+
+**计算.** 取 $t=128$、$b=2$：$I_{\text{block}}=2\cdot128/(3\cdot2)=42.67$ FLOP/byte。取 $t=256$：$I=85.33$。取 $t=64$：$I=21.33$。
+
+若目标层级为共享存储、容量 $100$ KB，三个 $t\times t$ 的 16 位子块占用 $3t^2\cdot2$ 字节。$t=128$ 时占用 $98{,}304$ 字节 $=96$ KB，可容纳；$t=256$ 时占用 $393{,}216$ 字节 $=384$ KB，超出容量。故该层级下 $t=128$ 为可行上限。
+
+图 4-1 给出块划分与复用关系。
+
+```text
+        B (K x N)
+      +---------+---------+
+      |  B_kj   |         |
+ A    +---------+---------+
+(MxK) |  A_ik   |  C_ij   |
+      +---------+---------+
+C_ij += A_ik * B_kj
+A_ik 被 N_b 个列块复用；B_kj 被 M_b 个行块复用
+```
+
+图 4-1 分块矩阵乘的数据复用。每个 $C$ 块对应一个 $A$ 行块与一个 $B$ 列块，块内乘加在片上完成。
+
+**例题.** 设 L2 缓存容量 40 MB、元素为 16 位、需要同时驻留 $A$ 块、$B$ 块与 $C$ 累加块，取 $M_b=N_b=K_b=t$，求最大可行 $t$ 与对应算术强度。
+
+解：三块占用 $3t^2\cdot2=6t^2$ 字节。约束 $6t^2\le40\times10^6$，得 $t^2\le6.6667\times10^6$，$t\le2582$。取 $t$ 为 2 的幂，$t=2048$ 时占用 $6\cdot4{,}194{,}304=25{,}165{,}824$ 字节 $\approx24$ MB，可容纳；$t=4096$ 时占用 $96$ MB，超出。
+
+算术强度 $I=2\cdot2048/(3\cdot2)=682.7$ FLOP/byte。检验：受容量约束的块尺寸上限远大于典型 tile，实际实现选择较小的 $t$ 以容纳更多并行块。
+
+**习题.**
+
+- D1 取 $t=64$、$b=2$，求块算术强度，并与整体规模 $n=4096$ 的算术强度比较。
+- D1 取 $t=32$、$b=4$，求块算术强度。
+- D2 设存储容量 20 MB、16 位元素、需驻留三块，求最大可行 $t$（取 2 的幂）。
+- D3 解释块尺寸增大时性能先升后降的原因。
+
+**习题答案.**
+
+1. $I=2\cdot64/(3\cdot2)=21.33$；整体 $n=4096$ 为 1365，整体值更高，原因在于整体公式假设全部复用都命中缓存，块公式描述的是单个块内的复用上限。
+2. $I=2\cdot32/(3\cdot4)=5.33$。
+3. $6t^2\le20\times10^6$ 得 $t^2\le3.3333\times10^6$，$t\le1825$，取 $t=1024$，占用 $6{,}291{,}456$ 字节 $\approx6$ MB。
+4. 块增大提高算术强度，使计算更接近算力上限；块超过片上容量后发生溢出，子块被迫回落到主存，搬运次数上升，同时并行块数减少，占用率下降，性能转而下降。
+
+引用资料：
+
+- CUTLASS（C07）：https://github.com/NVIDIA/cutlass 。用途：给出分块、寄存器分块与流水线阶段的实现样例。
+- CUDA C++ 最佳实践指南（D39）：https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/ 。用途：给出共享存储容量约束与占用率权衡的官方说明。
+
+### 4.3 行主序、列主序与前导维
+
+**定义.** 二维数组在内存中的线性化方式有两种。行主序（row-major）按行连续存放，元素 $(i,j)$ 的地址为 $\mathrm{addr}=i\cdot n+j$；列主序（column-major）按列连续存放，地址为 $\mathrm{addr}=i+j\cdot m$。BLAS 与 LAPACK 采用列主序。
+
+前导维（leading dimension，记 $l$ 或 $\mathrm{lda}$）是相邻两列首元素之间的地址距离。对 $m\times n$ 矩阵，列主序地址为
+
+$$
+\mathrm{addr}(i,j)=b+i+j\cdot \mathrm{lda}.
+$$
+
+约束为 $\mathrm{lda}\ge\max(1,m)$：前导维小于行数时，同一列内部地址与下一列起始地址重叠，元素映射不唯一。
+
+BLAS 双精度 GEMM 接口为
+
+```text
+dgemm(transa, transb, m, n, k,
+      alpha, A, lda, B, ldb, beta, C, ldc)
+```
+
+各参数依次为转置标志、输出行数与列数、内维、系数、矩阵指针、前导维、结果矩阵指针与前导维。
+
+**性质.**
+
+1. $m\times n$ 矩阵按列主序连续存放时，$\mathrm{lda}=m$，总存储 $m\cdot n$ 个元素。
+2. 前导维取大于 $m$ 的值时用于存放子矩阵或对齐填充，总存储为 $\mathrm{lda}\cdot n$ 个元素。
+3. 取子矩阵 $A[i_0{:}i_0+m',\ j_0{:}j_0+n']$ 时，只需传入偏移后的指针与新的行数，前导维保持原值。
+4. 行主序矩阵可传给列主序接口，方法为交换两个操作数并同时转置，即 $C^{\mathsf T}=B^{\mathsf T}A^{\mathsf T}$。
+5. 前导维影响对齐与合并访存：$\mathrm{lda}$ 为向量宽度整数倍时，相邻行或列的起始地址对齐，便于宽向量加载。
+6. 计算复杂度与 $\mathrm{lda}$ 的取值无关，$\mathrm{lda}$ 只改变地址计算与访存模式。
+
+**公式.** 子矩阵的地址偏移。原矩阵基址 $b$、前导维 $l$，子矩阵起始位置 $(i_0,j_0)$，则子矩阵的第 $(i,j)$ 个元素地址为
+
+$$
+b+i_0+j_0\cdot l+i+j\cdot l.
+$$
+
+推导：原矩阵元素 $(i_0+i,\ j_0+j)$ 按上式展开，与子矩阵基址加偏移的形式相同，故子矩阵的基址为 $b+i_0+j_0l$，前导维保持 $l$。适用条件：列主序、子矩阵按行与列连续取值。量纲：地址单位为元素个数。
+
+**计算.** 设 $3\times4$ 矩阵 $A$ 按列主序存储，前导维 $\mathrm{lda}=5$，基址为 0。
+
+- 元素 $(0,0)$ 地址 $0$；$(2,0)$ 地址 $2$；$(0,1)$ 地址 $5$；$(2,3)$ 地址 $2+3\cdot5=17$。
+- 总存储 $5\cdot4=20$ 个元素，其中每列末尾 2 个位置为填充，实际数据 12 个。
+- 子矩阵取 $A[1{:}3,\ 1{:}3]$（2 行 2 列），基址 $0+1+1\cdot5=6$，前导维仍为 5。子矩阵元素 $(1,1)$ 的地址为 $6+1+1\cdot5=12$，与原矩阵元素 $(2,2)$ 的地址 $2+2\cdot5=12$ 一致。
+
+**例题.** 设矩阵 $A$ 为 $100\times100$、列主序、前导维 100、基址 0。取子矩阵 $A[20{:}70,\ 30{:}80]$，写出子矩阵的基址、行数、列数、前导维，并求子矩阵元素 $(5,7)$ 的地址。
+
+解：子矩阵行数 $70-20=50$，列数 $80-30=50$，基址 $0+20+30\cdot100=3020$，前导维保持 100。
+
+元素 $(5,7)$ 对应原矩阵 $(25,37)$，地址 $25+37\cdot100=3725$；按子矩阵公式计算 $3020+5+7\cdot100=3725$，两者一致。
+
+检验：子矩阵末元素 $(49,49)$ 对应原矩阵 $(69,79)$，地址 $69+79\cdot100=7969$；按子矩阵公式 $3020+49+49\cdot100=7969$，一致，说明子矩阵未越出原矩阵范围。
+
+**习题.**
+
+- D1 设 $4\times5$ 矩阵列主序、$\mathrm{lda}=4$，求元素 $(3,4)$ 的地址与总存储元素数。
+- D1 上题若 $\mathrm{lda}=6$，求元素 $(3,4)$ 的地址与填充元素数。
+- D2 设 $A$ 为 $64\times64$、$\mathrm{lda}=64$，取子矩阵 $A[8{:}40,\ 8{:}40]$，求基址与元素 $(3,5)$ 的地址。
+- D3 说明为什么 $\mathrm{lda}$ 小于行数时接口行为未定义。
+
+**习题答案.**
+
+1. 地址 $3+4\cdot4=19$，总存储 $4\cdot5=20$ 个元素。
+2. 地址 $3+4\cdot6=27$，总存储 $6\cdot5=30$ 个元素，填充 $30-20=10$ 个。
+3. 基址 $8+8\cdot64=520$；元素 $(3,5)$ 对应原矩阵 $(11,13)$，地址 $11+13\cdot64=843$；子矩阵公式 $520+3+5\cdot64=843$，一致。
+4. $\mathrm{lda}$ 小于 $m$ 时，第 $j$ 列第 $i$ 个元素的地址 $b+i+j\cdot\mathrm{lda}$ 与第 $j+1$ 列某个元素的地址相同，多个下标映射到同一存储位置，矩阵不再是双射，读写顺序依赖覆盖关系。
+
+引用资料：
+
+- LAPACK（C18）：https://www.netlib.org/lapack/ 。用途：给出列主序存储、前导维参数与子矩阵传参的规范说明。
+- CUTLASS（C07）：https://github.com/NVIDIA/cutlass 。用途：给出列主序与行主序布局在 GPU kernel 中的实现差异。
+
+## 学完应能完成的推导与分析
+
+1. 由 $A\mathbf{x}=\mathbf{b}$ 的增广矩阵行化简，写出通解 $\mathbf{x}_p+N(A)$，并说明列空间与零空间维数之和等于列数。
+2. 由投影矩阵定义推导 $P^2=P$、$P^{\mathsf T}=P$ 与残差正交性，并把最小二乘解写成正规方程与 QR 两种形式。
+3. 由 $A^{\mathsf T}A$ 的特征分解推导 SVD，给出奇异值与特征值的平方关系，并计算给定矩阵的 $U$、$\Sigma$、$V$。
+4. 用 Eckart-Young 定理证明秩 $k$ 截断在谱范数下的误差为 $\sigma_{k+1}$，并计算给定谱的 Frobenius 误差与存储占比。
+5. 由形状与步长写出任意下标到线性地址的映射，判断转置、切片、广播结果的连续性，并计算广播后的读取元素数与写入元素数。
+6. 由 $2MKN$ 与 $(MK+KN+MN)b$ 推导 GEMM 的算术强度，解释分块如何以块尺寸替换整体规模，并按容量约束选择块尺寸。
+7. 按列主序与前导维计算子矩阵基址与元素地址，说明 $\mathrm{lda}\ge m$ 的必要性。
+
+## 术语表
+
+| 术语 | 英文 | 含义 |
+| --- | --- | --- |
+| 向量空间 | vector space | 对加法与数乘封闭并满足八条公理的集合 |
+| 子空间 | subspace | 含零向量且对加法与数乘封闭的非空子集 |
+| 张成 | span | 向量组所有有限线性组合构成的集合 |
+| 直和 | direct sum | 交集为零空间的两个子空间之和 |
+| 基 | basis | 线性无关且张成全空间的向量组 |
+| 维数 | dimension | 基所含向量的个数 |
+| 坐标 | coordinate | 向量在给定基下的线性组合系数 |
+| 过渡矩阵 | transition matrix | 把一组基的坐标换算为另一组基坐标的矩阵 |
+| 线性映射 | linear map | 保持加法与数乘的映射 |
+| 核 | kernel | 映射到零向量的原像集合 |
+| 秩 | rank | 列空间或像的维数 |
+| 零化度 | nullity | 核的维数 |
+| 列空间 | column space | 矩阵列向量张成的空间 |
+| 内积 | inner product | 两向量对应分量乘积之和 |
+| 正交投影 | orthogonal projection | 沿正交补方向落到子空间的映射 |
+| 特征值 | eigenvalue | 使 $A\mathbf{v}=\lambda\mathbf{v}$ 有非零解的标量 |
+| 代数重数 | algebraic multiplicity | 特征值在特征多项式中的根重数 |
+| 几何重数 | geometric multiplicity | 特征空间维数 |
+| 奇异值 | singular value | $A^{\mathsf T}A$ 特征值的算术平方根 |
+| 条件数 | condition number | 最大与最小奇异值之比 |
+| 截断近似 | truncated approximation | 只保留前 $k$ 个奇异值的重构 |
+| QR 分解 | QR decomposition | 把矩阵分解为正交因子与上三角因子 |
+| 正规方程 | normal equations | 最小二乘的驻点条件 $A^{\mathsf T}A\mathbf{x}=A^{\mathsf T}\mathbf{b}$ |
+| 对称正定 | symmetric positive definite | 对所有非零向量二次型取正的对称矩阵 |
+| Cholesky 分解 | Cholesky decomposition | 正定矩阵分解为下三角与其转置之积 |
+| 形状 | shape | 张量各维长度组成的元组 |
+| 步长 | stride | 某一维下标加 1 时地址的增量 |
+| 连续性 | contiguity | 张量可由行主序步长无填充表示 |
+| 广播 | broadcasting | 长度 1 的维按步长 0 扩展的逐元素运算规则 |
+| 算术强度 | arithmetic intensity | 浮点运算量与访存字节数之比 |
+| 分块 | blocking | 把矩阵划分为可驻留片上的子块 |
+| 前导维 | leading dimension | 列主序中相邻列首元素之间的地址距离 |
+
+## 参考文献
+
+### 论文
+
+| 编号 | 标题 | 链接 | 用途 |
+| --- | --- | --- | --- |
+| P04 | Attention Is All You Need | https://arxiv.org/abs/1706.03762 | 缩放点积注意力与多头划分的定义 |
+| P23 | FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness | https://arxiv.org/abs/2205.14135 | 分块 softmax 与显存流量分析 |
+
+### 官方文档与规范
+
+| 编号 | 名称 | 链接 | 用途 |
+| --- | --- | --- | --- |
+| D33 | NumPy 线性代数例程 | https://numpy.org/doc/stable/reference/routines.linalg.html | 秩、SVD、QR、Cholesky 与最小二乘接口 |
+| D39 | CUDA C++ Best Practices Guide | https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/ | 算术强度、合并访存与块大小调优 |
+| D41 | cuBLAS 文档 | https://docs.nvidia.com/cuda/cublas/ | 三层 BLAS 接口与批处理调用约定 |
+| D66 | PyTorch C++ 前端 | https://pytorch.org/cppdocs/ | 张量形状、步长与连续性接口 |
+| D73 | PyTorch torch.linalg | https://pytorch.org/docs/stable/linalg.html | 矩阵分解与批量矩阵运算接口 |
+
+### 教材与课程
+
+| 编号 | 名称 | 链接 | 用途 |
+| --- | --- | --- | --- |
+| B01 | Deep Learning Book 第 2 章 | https://www.deeplearningbook.org/contents/linear_algebra.html | 机器学习记号下的线性代数定义 |
+| B07 | MIT 18.06 Linear Algebra | https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/ | 子空间、投影、特征值与 SVD 的讲授材料 |
+
+### 开源项目与代码库
+
+| 编号 | 名称 | 链接 | 用途 |
+| --- | --- | --- | --- |
+| C01 | PyTorch | https://github.com/pytorch/pytorch | 张量与线性层实现 |
+| C07 | CUTLASS | https://github.com/NVIDIA/cutlass | GEMM 分块与布局实现 |
+| C18 | LAPACK | https://www.netlib.org/lapack/ | 分解、求解与特征问题例程 |

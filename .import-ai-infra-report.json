@@ -1,0 +1,597 @@
+[
+  {
+    "id": "01",
+    "slug": "linear-algebra-matrix-analysis",
+    "date": "2026-11-16",
+    "title": "线性代数与矩阵分析",
+    "stage": "一 数学与数值基础",
+    "module": "数学基础",
+    "intensity": "A",
+    "prerequisites": "无",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "数学与数值基础",
+      "数学基础"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\linear-algebra-matrix-analysis.mdx"
+  },
+  {
+    "id": "02",
+    "slug": "probability-statistics-information-theory",
+    "date": "2026-11-17",
+    "title": "概率统计与信息论基础",
+    "stage": "一 数学与数值基础",
+    "module": "数学基础",
+    "intensity": "A",
+    "prerequisites": "01",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "数学与数值基础",
+      "数学基础"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\probability-statistics-information-theory.mdx"
+  },
+  {
+    "id": "03",
+    "slug": "optimization-theory",
+    "date": "2026-11-18",
+    "title": "最优化理论",
+    "stage": "一 数学与数值基础",
+    "module": "数学基础",
+    "intensity": "A",
+    "prerequisites": "01、02",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "数学与数值基础",
+      "数学基础"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\optimization-theory.mdx"
+  },
+  {
+    "id": "04",
+    "slug": "numerical-computing-floating-point-mixed-precision",
+    "date": "2026-11-19",
+    "title": "数值计算、浮点与混合精度",
+    "stage": "一 数学与数值基础",
+    "module": "数值基础",
+    "intensity": "A",
+    "prerequisites": "01、02、03",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "数学与数值基础",
+      "数值基础"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\numerical-computing-floating-point-mixed-precision.mdx"
+  },
+  {
+    "id": "05",
+    "slug": "operating-system-principles",
+    "date": "2026-11-20",
+    "title": "操作系统原理",
+    "stage": "二 计算机系统与编程基础",
+    "module": "操作系统",
+    "intensity": "B",
+    "prerequisites": "无",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "操作系统"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\operating-system-principles.mdx"
+  },
+  {
+    "id": "06",
+    "slug": "linux-kernel-mechanisms-observability",
+    "date": "2026-11-21",
+    "title": "Linux 内核机制与系统观测",
+    "stage": "二 计算机系统与编程基础",
+    "module": "操作系统",
+    "intensity": "B",
+    "prerequisites": "05",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "操作系统"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\linux-kernel-mechanisms-observability.mdx"
+  },
+  {
+    "id": "07",
+    "slug": "computer-architecture",
+    "date": "2026-11-22",
+    "title": "计算机体系结构",
+    "stage": "二 计算机系统与编程基础",
+    "module": "体系结构",
+    "intensity": "B",
+    "prerequisites": "05",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "体系结构"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\computer-architecture.mdx"
+  },
+  {
+    "id": "08",
+    "slug": "c-language-memory-model-undefined-behavior",
+    "date": "2026-11-23",
+    "title": "C 语言、内存模型与未定义行为",
+    "stage": "二 计算机系统与编程基础",
+    "module": "C 语言与内存",
+    "intensity": "A",
+    "prerequisites": "07、05",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "C 语言与内存"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\c-language-memory-model-undefined-behavior.mdx"
+  },
+  {
+    "id": "09",
+    "slug": "modern-cpp-raii-concurrency",
+    "date": "2026-11-24",
+    "title": "C++ 现代特性、RAII 与并发",
+    "stage": "二 计算机系统与编程基础",
+    "module": "C++ 与资源管理",
+    "intensity": "A",
+    "prerequisites": "08",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "C++ 与资源管理"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\modern-cpp-raii-concurrency.mdx"
+  },
+  {
+    "id": "10",
+    "slug": "compilation-linking-program-build",
+    "date": "2026-11-25",
+    "title": "编译、链接与程序构建",
+    "stage": "二 计算机系统与编程基础",
+    "module": "编译与构建",
+    "intensity": "B",
+    "prerequisites": "08、07",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "编译与构建"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\compilation-linking-program-build.mdx"
+  },
+  {
+    "id": "11",
+    "slug": "python-engineering",
+    "date": "2026-11-26",
+    "title": "Python 工程能力",
+    "stage": "二 计算机系统与编程基础",
+    "module": "Python 与框架接口",
+    "intensity": "C",
+    "prerequisites": "05、08",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "计算机系统",
+      "Python 与框架接口"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\python-engineering.mdx"
+  },
+  {
+    "id": "12",
+    "slug": "parallel-computing-cuda-programming-model",
+    "date": "2026-11-27",
+    "title": "并行计算基础与 CUDA 编程模型",
+    "stage": "三 GPU 与并行计算",
+    "module": "CUDA 编程模型",
+    "intensity": "B",
+    "prerequisites": "07、08、10",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "GPU 与并行计算",
+      "CUDA 编程模型"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\parallel-computing-cuda-programming-model.mdx"
+  },
+  {
+    "id": "13",
+    "slug": "gpu-architecture-generational-evolution",
+    "date": "2026-11-28",
+    "title": "GPU 体系结构与代际演进",
+    "stage": "三 GPU 与并行计算",
+    "module": "GPU 体系结构",
+    "intensity": "B",
+    "prerequisites": "07、12",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "GPU 与并行计算",
+      "GPU 体系结构"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\gpu-architecture-generational-evolution.mdx"
+  },
+  {
+    "id": "14",
+    "slug": "gpu-performance-modeling-roofline",
+    "date": "2026-11-29",
+    "title": "GPU 性能建模与 Roofline",
+    "stage": "三 GPU 与并行计算",
+    "module": "性能建模",
+    "intensity": "A",
+    "prerequisites": "13、12、04",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "GPU 与并行计算",
+      "性能建模"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\gpu-performance-modeling-roofline.mdx"
+  },
+  {
+    "id": "15",
+    "slug": "computation-graphs-automatic-differentiation",
+    "date": "2026-11-30",
+    "title": "计算图与自动微分",
+    "stage": "四 深度学习框架内部",
+    "module": "自动微分",
+    "intensity": "A",
+    "prerequisites": "01、03、09、11",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "深度学习框架",
+      "自动微分"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\computation-graphs-automatic-differentiation.mdx"
+  },
+  {
+    "id": "16",
+    "slug": "operators-scheduling-graph-compilation",
+    "date": "2026-12-01",
+    "title": "算子、调度与图编译优化",
+    "stage": "四 深度学习框架内部",
+    "module": "图编译与算子",
+    "intensity": "B",
+    "prerequisites": "15、13、14、10",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "深度学习框架",
+      "图编译与算子"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\operators-scheduling-graph-compilation.mdx"
+  },
+  {
+    "id": "17",
+    "slug": "framework-memory-management-gpu-memory",
+    "date": "2026-12-02",
+    "title": "框架内存管理与显存优化",
+    "stage": "四 深度学习框架内部",
+    "module": "显存管理",
+    "intensity": "A",
+    "prerequisites": "15、16、13、14",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "深度学习框架",
+      "显存管理"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\framework-memory-management-gpu-memory.mdx"
+  },
+  {
+    "id": "18",
+    "slug": "deep-learning-framework-architecture-source-reading",
+    "date": "2026-12-03",
+    "title": "深度学习框架架构与源码阅读",
+    "stage": "四 深度学习框架内部",
+    "module": "框架架构",
+    "intensity": "B",
+    "prerequisites": "15、16、17、11",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "深度学习框架",
+      "框架架构"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\deep-learning-framework-architecture-source-reading.mdx"
+  },
+  {
+    "id": "19",
+    "slug": "storage-parallel-file-systems-object-storage",
+    "date": "2026-12-04",
+    "title": "存储体系、并行文件系统与对象存储",
+    "stage": "五 基础设施底座",
+    "module": "存储",
+    "intensity": "B",
+    "prerequisites": "05、07、11",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "基础设施底座",
+      "存储"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\storage-parallel-file-systems-object-storage.mdx"
+  },
+  {
+    "id": "20",
+    "slug": "data-loading-data-pipeline",
+    "date": "2026-12-05",
+    "title": "数据加载与数据管道",
+    "stage": "五 基础设施底座",
+    "module": "数据管道",
+    "intensity": "C",
+    "prerequisites": "19、11、05",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "基础设施底座",
+      "数据管道"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\data-loading-data-pipeline.mdx"
+  },
+  {
+    "id": "21",
+    "slug": "network-hardware-rdma-topology",
+    "date": "2026-12-06",
+    "title": "网络硬件、RDMA 与通信拓扑",
+    "stage": "五 基础设施底座",
+    "module": "网络",
+    "intensity": "B",
+    "prerequisites": "07、13",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "基础设施底座",
+      "网络"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\network-hardware-rdma-topology.mdx"
+  },
+  {
+    "id": "22",
+    "slug": "collective-communication-nccl",
+    "date": "2026-12-07",
+    "title": "集合通信与 NCCL",
+    "stage": "五 基础设施底座",
+    "module": "集合通信",
+    "intensity": "A",
+    "prerequisites": "21、12、13、18",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "基础设施底座",
+      "集合通信"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\collective-communication-nccl.mdx"
+  },
+  {
+    "id": "23",
+    "slug": "cluster-scheduling-resource-management",
+    "date": "2026-12-08",
+    "title": "集群调度与资源管理",
+    "stage": "五 基础设施底座",
+    "module": "集群调度",
+    "intensity": "C",
+    "prerequisites": "05、06、19、11",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "基础设施底座",
+      "集群调度"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\cluster-scheduling-resource-management.mdx"
+  },
+  {
+    "id": "24",
+    "slug": "distributed-training-parallelism-strategies",
+    "date": "2026-12-09",
+    "title": "分布式训练并行策略",
+    "stage": "六 训练基础设施",
+    "module": "并行策略",
+    "intensity": "A",
+    "prerequisites": "18、22、20",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "训练基础设施",
+      "并行策略"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\distributed-training-parallelism-strategies.mdx"
+  },
+  {
+    "id": "25",
+    "slug": "zero-training-memory-optimization",
+    "date": "2026-12-10",
+    "title": "ZeRO 与训练显存优化",
+    "stage": "六 训练基础设施",
+    "module": "显存分片",
+    "intensity": "A",
+    "prerequisites": "17、24、22",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "训练基础设施",
+      "显存分片"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\zero-training-memory-optimization.mdx"
+  },
+  {
+    "id": "26",
+    "slug": "checkpoint-fault-tolerance-elastic-training",
+    "date": "2026-12-11",
+    "title": "Checkpoint、容错与弹性训练",
+    "stage": "六 训练基础设施",
+    "module": "容错与恢复",
+    "intensity": "B",
+    "prerequisites": "19、24、25、23",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "训练基础设施",
+      "容错与恢复"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\checkpoint-fault-tolerance-elastic-training.mdx"
+  },
+  {
+    "id": "27",
+    "slug": "training-system-integration-engineering",
+    "date": "2026-12-12",
+    "title": "训练系统集成与工程实践",
+    "stage": "六 训练基础设施",
+    "module": "训练系统工程",
+    "intensity": "C",
+    "prerequisites": "16、18、24、25、26",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "训练基础设施",
+      "训练系统工程"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\training-system-integration-engineering.mdx"
+  },
+  {
+    "id": "28",
+    "slug": "transformer-inference-kv-cache",
+    "date": "2026-12-13",
+    "title": "Transformer 推理与 KV Cache",
+    "stage": "七 推理基础设施",
+    "module": "推理原理",
+    "intensity": "A",
+    "prerequisites": "15、18、16、14",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "推理基础设施",
+      "推理原理"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\transformer-inference-kv-cache.mdx"
+  },
+  {
+    "id": "29",
+    "slug": "request-scheduling-continuous-batching-paged-attention",
+    "date": "2026-12-14",
+    "title": "请求调度、连续批处理与 PagedAttention",
+    "stage": "七 推理基础设施",
+    "module": "推理调度与缓存管理",
+    "intensity": "A",
+    "prerequisites": "28、29 相关",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "推理基础设施",
+      "推理调度与缓存管理"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\request-scheduling-continuous-batching-paged-attention.mdx"
+  },
+  {
+    "id": "30",
+    "slug": "quantized-inference",
+    "date": "2026-12-15",
+    "title": "量化推理",
+    "stage": "七 推理基础设施",
+    "module": "量化",
+    "intensity": "A",
+    "prerequisites": "28、04、16",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "推理基础设施",
+      "量化"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\quantized-inference.mdx"
+  },
+  {
+    "id": "31",
+    "slug": "speculative-decoding-acceleration",
+    "date": "2026-12-16",
+    "title": "投机解码与解码加速",
+    "stage": "七 推理基础设施",
+    "module": "解码加速",
+    "intensity": "B",
+    "prerequisites": "28、30、14",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "推理基础设施",
+      "解码加速"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\speculative-decoding-acceleration.mdx"
+  },
+  {
+    "id": "32",
+    "slug": "inference-compilation-optimization-engines",
+    "date": "2026-12-17",
+    "title": "推理编译优化与推理引擎",
+    "stage": "七 推理基础设施",
+    "module": "推理引擎",
+    "intensity": "B",
+    "prerequisites": "16、28、29、30、31",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "推理基础设施",
+      "推理引擎"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\inference-compilation-optimization-engines.mdx"
+  },
+  {
+    "id": "33",
+    "slug": "performance-profiling-tools-methodology",
+    "date": "2026-12-18",
+    "title": "性能剖析工具与方法论",
+    "stage": "八 性能、可观测性与工程经济性",
+    "module": "性能剖析",
+    "intensity": "B",
+    "prerequisites": "06、14、18、29",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "性能与可观测性",
+      "性能剖析"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\performance-profiling-tools-methodology.mdx"
+  },
+  {
+    "id": "34",
+    "slug": "observability-stability-failure-modes",
+    "date": "2026-12-19",
+    "title": "可观测性、稳定性与故障模式",
+    "stage": "八 性能、可观测性与工程经济性",
+    "module": "稳定性工程",
+    "intensity": "C",
+    "prerequisites": "23、33、06、19",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "性能与可观测性",
+      "稳定性工程"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\observability-stability-failure-modes.mdx"
+  },
+  {
+    "id": "35",
+    "slug": "capacity-planning-engineering-economics",
+    "date": "2026-12-20",
+    "title": "容量规划与工程经济性",
+    "stage": "八 性能、可观测性与工程经济性",
+    "module": "容量与成本",
+    "intensity": "C",
+    "prerequisites": "24、28、33、23",
+    "tags": [
+      "AI Infra",
+      "AI Infra 系列",
+      "性能与可观测性",
+      "容量与成本"
+    ],
+    "outPath": "E:\\MyProject\\cody-blog\\content\\posts\\zh-CN\\capacity-planning-engineering-economics.mdx"
+  }
+]

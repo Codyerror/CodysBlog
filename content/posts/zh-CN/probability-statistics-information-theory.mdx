@@ -1,0 +1,1717 @@
+---
+title: "概率统计与信息论基础"
+date: "2026-11-17"
+summary: "02｜数学与数值基础｜概率分布、参数估计、熵与散度、困惑度"
+tags: ["AI Infra","AI Infra 系列","数学与数值基础","数学基础"]
+locale: "zh-CN"
+---
+| 项目 | 内容 |
+| --- | --- |
+| 文档编号 | 02 |
+| 文档标题 | 概率统计与信息论基础 |
+| 所属阶段 | 一 数学与数值基础 |
+| 所属模块 | 数学基础 |
+| 前置文档 | 01 |
+| 学习强度 | A |
+
+习题难度标记的判定依据：
+
+| 标记 | 判定依据 |
+| --- | --- |
+| D1 | 直接代入给定定义或公式，计算步骤在 4 步以内 |
+| D2 | 需要组合两个知识点，或完成一次构造、化简，计算步骤在 5 至 8 步 |
+| D3 | 需要自行选择方法，或给出一般性证明、反例，步骤数不设上限 |
+
+## 第 1 章 概率分布与随机变量
+
+### 1.1 随机变量与分布函数
+
+**定义.** 设样本空间 $\Omega$ 上给定概率测度 $P$，事件域为 $\sigma$-代数 $\mathcal{F}$。随机变量（random variable）是映射 $X:\Omega\to\mathbb{R}$，且对任意实数 $x$ 成立 $\{\omega\mid X(\omega)\le x\}\in\mathcal{F}$。随机变量的分布函数（cumulative distribution function，CDF）为
+
+$$
+F_X(x)=P(X\le x),\qquad x\in\mathbb{R}.
+$$
+
+**性质.**
+
+1. 单调不减：若 $x_1<x_2$，则 $\{X\le x_1\}\subseteq\{X\le x_2\}$，由概率的单调性得 $F(x_1)\le F(x_2)$。
+2. 右连续：对任意 $x$ 与单调下降序列 $x_n\downarrow x$，有 $F(x_n)\to F(x)$。
+3. 极限：$\lim_{x\to-\infty}F(x)=0$，$\lim_{x\to+\infty}F(x)=1$。
+4. 区间概率：$P(a<X\le b)=F(b)-F(a)$。
+5. 单调不减、右连续、极限为 $0$ 与 $1$ 三条性质同时成立，是某个随机变量分布函数的充要条件。
+
+右连续的证明需要一条测度连续性引理。
+
+**引理.** 若事件序列 $A_n$ 单调下降且 $\bigcap_n A_n=A$，则 $P(A_n)\to P(A)$。证明：令 $B_n=A_n\setminus A_{n+1}$，则 $B_n$ 两两不交，$A_1\setminus A=\bigcup_{n\ge1}B_n$，由可列可加性
+
+$$
+P(A_1)-P(A)=\sum_{n\ge1}P(B_n)=\sum_{n\ge1}\big(P(A_n)-P(A_{n+1})\big).
+$$
+
+右端部分和等于 $P(A_1)-P(A_m)$，令 $m\to\infty$ 得 $P(A_1)-P(A)=P(A_1)-\lim_m P(A_m)$，故 $\lim_m P(A_m)=P(A)$。
+
+利用该引理，取 $A_n=\{X\le x_n\}$，单调下降且交集为 $\{X\le x\}$，于是 $F(x_n)=P(A_n)\to P(A)=F(x)$，右连续性成立。
+
+**公式.** 区间概率推导：$\{X\le b\}=\{X\le a\}\cup\{a<X\le b\}$，两个事件不交，由可加性
+
+$$
+F(b)=F(a)+P(a<X\le b)\ \Rightarrow\ P(a<X\le b)=F(b)-F(a).
+$$
+
+适用条件：$a<b$。量纲：$F$ 无量纲，$x$ 与随机变量取值同量纲。
+
+**计算.** 设 $X$ 服从参数为 1 的指数分布，$F(x)=1-e^{-x}$（$x\ge0$），否则为 0。
+
+$$
+P(1<X\le3)=F(3)-F(1)=(1-e^{-3})-(1-e^{-1})=e^{-1}-e^{-3}\approx0.3679-0.0498=0.3181.
+$$
+
+**例题.** 判断 $F(x)=\dfrac12+\dfrac{1}{\pi}\arctan x$ 是否为分布函数，若是，求 $P(0<X\le1)$。
+
+解：$\arctan x$ 单调不减，故 $F$ 单调不减；$\arctan$ 连续，$F$ 连续，连续性蕴含右连续。极限：$x\to-\infty$ 时 $\arctan x\to-\pi/2$，$F\to0$；$x\to+\infty$ 时 $F\to1$。三条性质成立，$F$ 为分布函数，对应柯西分布，密度为 $f(x)=F'(x)=\dfrac{1}{\pi(1+x^2)}$。
+
+$$
+P(0<X\le1)=F(1)-F(0)=\left(\frac12+\frac{1}{\pi}\cdot\frac{\pi}{4}\right)-\frac12=\frac14=0.25.
+$$
+
+检验：直接积分 $\int_0^1\frac{1}{\pi(1+x^2)}dx=\frac{1}{\pi}\arctan x\big|_0^1=\frac{1}{\pi}\cdot\frac{\pi}{4}=\frac14$，一致。
+
+**习题.**
+
+- D1 设 $F(x)=0$（$x<0$）、$F(x)=1-e^{-2x}$（$x\ge0$），求 $P(0.5<X\le2)$。
+- D1 判断 $F(x)=\mathbf{1}_{x\ge0}$ 是否为分布函数（$\mathbf{1}$ 为示性函数）。
+- D2 设 $F(x)=x^2$（$0\le x\le1$），求 $P(0.2<X\le0.8)$，并写出对应密度。
+- D3 证明分布函数的不连续点至多可数。
+- D1 设 $F(x)=1-e^{-3x}$（$x\ge0$，$x<0$ 时为 $0$），求 $P(X>1)$ 与 $P(0<X\le1)$。
+
+**习题答案.**
+
+1. $F(2)-F(0.5)=(1-e^{-4})-(1-e^{-1})=e^{-1}-e^{-4}\approx0.3679-0.0183=0.3496$。
+2. 该函数在 $x<0$ 时为 $0$、$x\ge0$ 时为 $1$，右连续、单调不减，左极限为 $0$、右极限为 $1$，是退化分布 $\delta_0$ 的分布函数，$P(X=0)=1$。
+3. $F(0.8)-F(0.2)=0.64-0.04=0.60$；密度 $f(x)=F'(x)=2x$（$0\le x\le1$）。
+4. $F$ 单调不减，每个跳跃点的跳跃高度为正。对每个正整数 $n$，跳跃高度超过 $1/n$ 的点至多 $n$ 个，否则总跳跃超过 1。可数个可数集合的并仍可数，故不连续点集可数。
+5. $P(X>1)=1-F(1)=e^{-3}=0.0498$；$P(0<X\le1)=F(1)-F(0)=1-e^{-3}=0.9502$。检验：两段概率之和为 $1$，区间 $(0,1]$ 的概率大于 $(1,\infty)$ 的概率。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出机器学习记号下随机变量与分布函数的定义约定。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 cdf、ppf 函数的返回语义与数值反演方法。
+
+### 1.2 离散与连续分布
+
+**定义.** 离散随机变量取有限或可列个值 $x_1,x_2,\dots$，其概率质量函数（probability mass function，PMF）为 $p(x_i)=P(X=x_i)$，满足 $p(x_i)\ge0$ 与 $\sum_i p(x_i)=1$。连续随机变量的分布函数可写为积分
+
+$$
+F(x)=\int_{-\infty}^{x}f(t)\,dt,
+$$
+
+$f$ 称为概率密度函数（probability density function，PDF），满足 $f(x)\ge0$ 与 $\int_{\mathbb{R}}f(x)dx=1$。
+
+**性质.**
+
+1. 离散分布的期望为 $\sum_i x_ip(x_i)$，方差为 $\sum_i(x_i-\mu)^2p(x_i)$。
+2. 连续分布满足 $P(X=x)=0$，因为 $\{X=x\}=\bigcap_n\{x-1/n<X\le x\}$，每个事件概率为 $F(x)-F(x-1/n)$，连续性下趋于 0。
+3. 密度函数取值可以大于 1，概率由区间积分给出，密度值与概率量纲不同。
+4. 二项分布 $B(n,p)$：$P(X=k)=\binom{n}{k}p^k(1-p)^{n-k}$，$E[X]=np$，$\operatorname{Var}(X)=np(1-p)$。
+5. 泊松分布 $P(\lambda)$：$P(X=k)=\dfrac{\lambda^k e^{-\lambda}}{k!}$，$E[X]=\operatorname{Var}(X)=\lambda$。
+6. 正态分布 $N(\mu,\sigma^2)$ 的密度为 $\dfrac{1}{\sqrt{2\pi}\sigma}\exp\!\left(-\dfrac{(x-\mu)^2}{2\sigma^2}\right)$，标准化后 $Z=(X-\mu)/\sigma$ 服从 $N(0,1)$。
+
+**公式.** 二项分布期望的推导。利用组合恒等式 $k\binom{n}{k}=n\binom{n-1}{k-1}$：
+
+$$
+E[X]=\sum_{k=1}^{n}k\binom{n}{k}p^k(1-p)^{n-k}=np\sum_{k=1}^{n}\binom{n-1}{k-1}p^{k-1}(1-p)^{n-k}=np(p+1-p)^{n-1}=np.
+$$
+
+方差可由 $E[X^2]=E[X(X-1)]+E[X]$ 与类似恒等式得到，结果为 $np(1-p)$。适用条件：$0<p<1$、$n$ 为正整数。量纲：期望与 $X$ 同量纲，方差为平方量纲。
+
+**计算.** $X\sim B(10,0.3)$，求 $P(X=3)$。
+
+$$
+P(X=3)=\binom{10}{3}(0.3)^3(0.7)^7=120\cdot0.027\cdot0.0823543\approx0.2668.
+$$
+
+**例题.** 设 $X\sim N(1,4)$，求 $P(1<X\le3)$。
+
+解：标准化 $Z=(X-1)/2\sim N(0,1)$。区间端点变换为 $z_1=(1-1)/2=0$、$z_2=(3-1)/2=1$。
+
+$$
+P(1<X\le3)=\Phi(1)-\Phi(0)=0.8413-0.5=0.3413.
+$$
+
+检验：该区间为均值到一个标准差，正态分布在此区间的概率约为 0.3413，与 $P(\mu<X\le\mu+\sigma)$ 的已知值一致。
+
+**习题.**
+
+- D1 设 $X\sim P(2)$，求 $P(X=1)$ 与 $P(X\le1)$。
+- D1 设 $X\sim U(0,4)$，求 $P(1<X\le3)$ 与密度值。
+- D2 设 $X\sim B(5,0.5)$，求 $E[X]$ 与 $\operatorname{Var}(X)$。
+- D2 设 $X\sim N(0,1)$，求 $P(|X|\le1.96)$。
+- D2 设 $X\sim N(2,4)$，求 $P(X\le2)$ 与 $P(0<X\le4)$（取 $\Phi(1)=0.8413$）。
+
+**习题答案.**
+
+1. $P(X=1)=2e^{-2}\approx0.2707$；$P(X\le1)=P(0)+P(1)=e^{-2}+2e^{-2}=3e^{-2}\approx0.4060$。
+2. 均匀分布密度 $f(x)=1/4$；概率 $(3-1)/4=0.5$。
+3. $np=2.5$，$np(1-p)=1.25$。
+4. $\Phi(1.96)-\Phi(-1.96)=2\Phi(1.96)-1=2\cdot0.9750-1=0.9500$。
+5. $P(X\le2)=\Phi(0)=0.5$；标准化得 $P(0<X\le4)=P(-1<Z\le1)=2\Phi(1)-1=2\cdot0.8413-1=0.6826$。检验：区间关于均值 $2$ 对称，$0.6826$ 与正态分布 $1\sigma$ 区间的已知概率一致。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出常用分布的参数化方式与矩的计算约定。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 binom、poisson、norm 对象的 pmf、pdf 与 ppf 接口。
+
+### 1.3 期望、方差与协方差
+
+**定义.** 随机变量 $X$ 的期望（expectation）为
+
+$$
+E[X]=\sum_i x_ip(x_i)\quad\text{或}\quad E[X]=\int_{\mathbb{R}}xf(x)dx.
+$$
+
+方差（variance）为 $\operatorname{Var}(X)=E[(X-E[X])^2]$。两个随机变量的协方差（covariance）为
+
+$$
+\operatorname{Cov}(X,Y)=E\big[(X-E[X])(Y-E[Y])\big]=E[XY]-E[X]E[Y].
+$$
+
+相关系数为 $\rho(X,Y)=\dfrac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}$。随机向量 $\mathbf{X}$ 的协方差矩阵 $\Sigma$ 的元素为 $\Sigma_{ij}=\operatorname{Cov}(X_i,X_j)$。
+
+**性质.**
+
+1. 期望线性：$E[aX+bY+c]=aE[X]+bE[Y]+c$，对任意随机变量成立，不要求独立。
+2. 方差平移不变、缩放平方：$\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)$。
+3. 方差展开式：$\operatorname{Var}(X)=E[X^2]-(E[X])^2$。
+4. 独立时协方差为零，且 $\operatorname{Var}(X+Y)=\operatorname{Var}(X)+\operatorname{Var}(Y)$。
+5. 协方差矩阵对称半正定。
+6. 相关系数满足 $|\rho|\le1$。
+
+**公式.** 证明性质 2。令 $\mu=E[X]$，由期望线性，
+
+$$
+E[aX+b]=a\mu+b,\qquad \operatorname{Var}(aX+b)=E\big[(aX+b-a\mu-b)^2\big]=E\big[a^2(X-\mu)^2\big]=a^2\operatorname{Var}(X).
+$$
+
+证明性质 3：
+
+$$
+E[(X-\mu)^2]=E[X^2-2\mu X+\mu^2]=E[X^2]-2\mu E[X]+\mu^2=E[X^2]-\mu^2.
+$$
+
+证明性质 5。对任意 $\mathbf{a}\in\mathbb{R}^n$，
+
+$$
+\mathbf{a}^{\mathsf T}\Sigma\mathbf{a}=\sum_{i,j}a_ia_j\operatorname{Cov}(X_i,X_j)=\operatorname{Var}\Big(\sum_i a_iX_i\Big)\ge0,
+$$
+
+二次型非负，故 $\Sigma$ 半正定。适用条件：二阶矩存在。量纲：协方差为两变量量纲之积，相关系数无量纲。
+
+**计算.** 设 $X$ 以概率 $0.3$ 服从 $N(0,1)$、以概率 $0.7$ 服从 $N(5,4)$，求 $E[X]$ 与 $\operatorname{Var}(X)$。
+
+$$
+E[X]=0.3\cdot0+0.7\cdot5=3.5.
+$$
+
+$$
+E[X^2]=0.3(1+0)+0.7(4+25)=0.3+20.3=20.6,\qquad \operatorname{Var}(X)=20.6-3.5^2=20.6-12.25=8.35.
+$$
+
+**例题.** 设协方差矩阵 $\Sigma=\begin{pmatrix}4&3\\3&9\end{pmatrix}$，求相关系数 $\rho(X_1,X_2)$，并判断 $\Sigma$ 是否半正定。
+
+解：$\sigma_1=2$，$\sigma_2=3$，$\rho=3/(2\cdot3)=0.5$。
+
+半正定判定：顺序主子式 $4>0$，$\det\Sigma=36-9=27>0$，矩阵正定，正定蕴含半正定。
+
+检验：$\rho=0.5$ 在 $[-1,1]$ 内；特征值为 $\lambda_{1,2}=\dfrac{13\pm\sqrt{169-108}}{2}=\dfrac{13\pm\sqrt{61}}{2}$，即约 10.41 与 2.59，均为正。
+
+**习题.**
+
+- D1 设 $E[X]=2$、$\operatorname{Var}(X)=3$，求 $E[4X-1]$ 与 $\operatorname{Var}(4X-1)$。
+- D1 设 $E[X^2]=10$、$E[X]=2$，求 $\operatorname{Var}(X)$。
+- D2 设 $X,Y$ 独立，$\operatorname{Var}(X)=2$、$\operatorname{Var}(Y)=5$，求 $\operatorname{Var}(3X-2Y+1)$。
+- D3 证明 $|\rho(X,Y)|\le1$。
+- D2 设 $X$ 取 $-1,0,1$ 的概率各为 $1/3$，求 $E[X]$、$\operatorname{Var}(X)$ 与 $E[X^3]$。
+
+**习题答案.**
+
+1. $E=4\cdot2-1=7$；$\operatorname{Var}=16\cdot3=48$。
+2. $10-4=6$。
+3. 独立时协方差为零，方差为 $9\cdot2+4\cdot5=18+20=38$，常数项不影响方差。
+4. 对任意 $t$，$\operatorname{Var}(X+tY)= \sigma_X^2+2t\operatorname{Cov}(X,Y)+t^2\sigma_Y^2\ge0$。该二次式判别式非正：$4\operatorname{Cov}^2-4\sigma_X^2\sigma_Y^2\le0$，故 $\operatorname{Cov}^2\le\sigma_X^2\sigma_Y^2$，开方得 $|\rho|\le1$。
+5. 分布关于 $0$ 对称，$E[X]=(-1+0+1)/3=0$；$E[X^2]=(1+0+1)/3=2/3$，$\operatorname{Var}(X)=2/3-0^2=2/3$；三次幂正负相消，$E[X^3]=(-1+0+1)/3=0$。检验：方差非负且不超过取值平方的最大值 $1$；三阶矩为零与分布的对称性一致。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出期望、方差与协方差在机器学习中的记号与性质。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出分布对象 mean、var 与 cov 属性的计算语义。
+
+### 1.4 条件概率与贝叶斯公式
+
+**定义.** 设 $P(B)>0$，在事件 $B$ 发生的条件下事件 $A$ 的条件概率（conditional probability）为
+
+$$
+P(A\mid B)=\frac{P(A\cap B)}{P(B)}.
+$$
+
+由定义直接得到乘法公式 $P(A\cap B)=P(A\mid B)P(B)$，对称形式为 $P(A\cap B)=P(B\mid A)P(A)$。若事件 $B_1,\dots,B_n$ 两两不交且并集为样本空间，称 $\{B_i\}$ 为一个划分（partition）。
+
+**性质.**
+
+1. 固定条件 $B$ 后，$P(\cdot\mid B)$ 仍是概率测度：非负、在 $B$ 上归一、对不交事件可加。
+2. 全概率公式：$P(A)=\sum_{i}P(A\mid B_i)P(B_i)$，用于把难算的边缘概率拆成若干易算的条件概率。
+3. 贝叶斯公式：$P(B_j\mid A)=\dfrac{P(A\mid B_j)P(B_j)}{\sum_i P(A\mid B_i)P(B_i)}$，分母是观测 $A$ 的边缘概率。
+4. 条件独立：$P(A\cap C\mid B)=P(A\mid B)P(C\mid B)$。条件独立与边缘独立是两条不同的性质，给定 $B$ 后独立不能推出无条件独立，反之亦然。
+
+**公式.** 全概率公式的推导。由 $A=\bigcup_i(A\cap B_i)$，各 $A\cap B_i$ 两两不交，可加性给出
+
+$$
+P(A)=\sum_i P(A\cap B_i)=\sum_i P(A\mid B_i)P(B_i).
+$$
+
+贝叶斯公式的分子是 $P(A\cap B_j)$ 的乘法公式展开，分母用全概率公式展开，两式相除即得。适用条件：分母为正，即 $P(A)>0$ 且被条件化的集合概率为正。
+
+量纲：条件概率与先验、后验均无量纲，取值在 $[0,1]$。
+
+**计算.** 某检测用于筛查患病率为 $0.01$ 的疾病，灵敏度 $P(+\mid D)=0.95$，假阳性率 $P(+\mid\neg D)=0.02$。求检测阳性者真正患病的概率。
+
+$$
+P(+)=0.95\cdot0.01+0.02\cdot0.99=0.0095+0.0198=0.0293,
+$$
+
+$$
+P(D\mid+)=\frac{0.0095}{0.0293}\approx0.3242.
+$$
+
+阳性预测值约 $32.4\%$。患病率低时，即使检测灵敏，阳性结果中仍有约三分之二来自健康人群。
+
+**例题.** 两台机器 M1、M2 承担 $60\%$ 与 $40\%$ 的产量，次品率分别为 $1\%$ 与 $3\%$。抽到一件次品，求它由 M2 生产的概率。
+
+解：记 $D$ 为次品事件，$P(M_1)=0.6$，$P(M_2)=0.4$，$P(D\mid M_1)=0.01$，$P(D\mid M_2)=0.03$。先算全概率
+
+$$
+P(D)=0.6\cdot0.01+0.4\cdot0.03=0.006+0.012=0.018.
+$$
+
+再算后验
+
+$$
+P(M_2\mid D)=\frac{0.4\cdot0.03}{0.018}=\frac{0.012}{0.018}=\frac{2}{3}\approx0.6667.
+$$
+
+检验：$P(M_1\mid D)=0.006/0.018=1/3$，两条后验相加为 $1$，说明划分完整、分母取值正确；M2 产量占比 $0.4$，后验 $0.667$ 高于先验，符合次品率更高的方向。
+
+**习题.**
+
+- D1 设 $P(A)=0.5$，$P(B)=0.4$，$P(A\cap B)=0.2$，求 $P(A\mid B)$ 与 $P(B\mid A)$。
+- D1 二分类器在先验 $P(y=1)=0.7$ 下召回率 $0.9$、误报率 $0.1$，求预测为正时样本属于正类的概率。
+- D2 二进制对称信道翻转概率为 $0.1$，串联两级相同信道，发送 $0,1$ 等概率。求收到 $1$ 时发送为 $1$ 的后验概率。
+- D2 给定 $B$ 时 $A$ 与 $C$ 条件独立：$P(B)=0.5$，$P(A\mid B)=P(C\mid B)=0.9$，$P(A\mid B^c)=P(C\mid B^c)=0.1$，且给定 $B$ 或 $B^c$ 时 $A,C$ 条件独立。验证 $A$ 与 $C$ 的边缘分布不独立。
+- D3 设先验 $P(B_j)=0$，$P(A)>0$，证明 $P(B_j\mid A)=0$，并说明该结论对语言模型零概率转移的含义。
+
+**习题答案.**
+
+1. $P(A\mid B)=0.2/0.4=0.5$；$P(B\mid A)=0.2/0.5=0.4$。检验：$P(A\mid B)P(B)=0.2=P(B\mid A)P(A)$，乘法公式两侧一致。
+2. $P(+)=0.9\cdot0.7+0.1\cdot0.3=0.63+0.03=0.66$；$P(y=1\mid +)=0.63/0.66\approx0.9545$。检验：$0.63+0.03=0.66$ 与分母一致，两个后验相加为 $1$。
+3. 两级翻转后保持原值的概率为 $0.9^2+0.1^2=0.82$，翻转的概率为 $0.18$。$P(\text{发}1\mid\text{收}1)=\dfrac{0.5\cdot0.82}{0.5\cdot0.82+0.5\cdot0.18}=0.82$。检验：与单级信道翻转概率 $0.1$ 相比，两级后错误率降到 $0.18$，后验 $0.82$ 与 $1-0.18$ 一致。
+4. $P(A)=0.5\cdot0.9+0.5\cdot0.1=0.5$，同理 $P(C)=0.5$。$P(A\cap C)=0.5\cdot0.9^2+0.5\cdot0.1^2=0.405+0.005=0.41$，而 $P(A)P(C)=0.25$，两者不等，$A$ 与 $C$ 不独立。检验：$0.41>0.25$，说明共同父节点 $B$ 使两个子事件同向变化。
+5. 分子 $P(A\mid B_j)P(B_j)\le P(B_j)=0$，故后验为 $0$（分母 $P(A)>0$ 时商有定义）。含义：被先验置零的转移永远得不到概率质量，即使数据支持它；n-gram 或神经语言模型若把某个词的概率精确置零，后续观测无法把它恢复，需要用平滑或有限精度的非零概率避免这一情形。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出条件概率、全概率与贝叶斯公式在机器学习中的记号与用法。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出二项与正态分布的 pmf、cdf 接口，用于计算检测与分类器例子中的边缘概率。
+
+### 1.5 独立性与相关性
+
+**定义.** 事件 $A$ 与 $B$ 独立（independent）当 $P(A\cap B)=P(A)P(B)$。随机变量 $X$ 与 $Y$ 独立，当对任意 $x,y$ 有联合分布函数可分解：
+
+$$
+F_{X,Y}(x,y)=F_X(x)F_Y(y).
+$$
+
+离散情形等价于 $p(x_i,y_j)=p_X(x_i)p_Y(y_j)$，连续情形等价于 $f(x,y)=f_X(x)f_Y(y)$（除去零测集）。随机变量不相关（uncorrelated）当 $\operatorname{Cov}(X,Y)=0$，等价于 $\rho=0$。
+
+**性质.**
+
+1. 独立推出不相关。联合密度可分解时，二重积分拆成两个一元积分之积。
+2. 不相关推不出独立，除非联合分布属于特定族（二元正态是常见的一类）。
+3. 二元正态在 $\rho=0$ 时密度分解为两个一元正态密度之积，因此不相关与独立等价。
+4. 两两不相关的随机变量之和，方差等于各方差之和；独立是该结论的充分条件之一。
+5. 独立同分布样本的均值方差为 $\sigma^2/B$，这是批内样本独立时批梯度噪声随批大小下降的依据。
+
+**公式.** 独立推出不相关的证明（离散情形）：
+
+$$
+E[XY]=\sum_{i,j}x_iy_jp(x_i,y_j)=\sum_i x_ip_X(x_i)\sum_j y_jp_Y(y_j)=E[X]E[Y],
+$$
+
+故 $\operatorname{Cov}(X,Y)=E[XY]-E[X]E[Y]=0$。连续情形把求和换成二重积分，被积函数分解后同样得到乘积。
+
+不相关不独立的反例：$X$ 在 $\{-1,0,1\}$ 上等概率取值，$Y=X^2$。$E[X]=0$，$E[XY]=E[X^3]=(-1+0+1)/3=0$，故协方差为零。但
+
+$$
+P(X=0,Y=0)=\frac13,\qquad P(X=0)P(Y=0)=\frac13\cdot\frac13=\frac19,
+$$
+
+两者不等，$X$ 与 $Y$ 不独立。
+
+二元正态的分解：$\rho=0$ 时
+
+$$
+f(x,y)=\frac{1}{2\pi\sigma_1\sigma_2}\exp\!\left(-\frac{(x-\mu_1)^2}{2\sigma_1^2}-\frac{(y-\mu_2)^2}{2\sigma_2^2}\right)=f_X(x)f_Y(y).
+$$
+
+适用条件：协方差与方差存在；正态情形的结论要求 $(X,Y)$ 联合正态，两条边缘正态不足以推出独立。
+
+**计算.** 设 $X_1,\dots,X_B$ 独立同分布，$\operatorname{Var}(X_i)=\sigma^2=4$，$B=64$。求样本均值 $\bar X$ 的方差与标准差。
+
+$$
+\operatorname{Var}(\bar X)=\frac{1}{B^2}\sum_{i=1}^{B}\operatorname{Var}(X_i)=\frac{B\sigma^2}{B^2}=\frac{\sigma^2}{B}=\frac{4}{64}=0.0625,
+$$
+
+标准差为 $\sqrt{0.0625}=0.25$。批大小从 $64$ 增到 $256$ 时方差降为 $4/256=0.0156$，标准差减半。
+
+**例题.** 设 $(X,Y)$ 的联合分布表为 $p(0,0)=0.2$、$p(0,1)=0.3$、$p(1,0)=0.3$、$p(1,1)=0.2$。求边缘分布、协方差与相关系数，并判断独立与相关。
+
+解：边缘分布 $P(X=0)=0.2+0.3=0.5$，$P(X=1)=0.3+0.2=0.5$；$P(Y=0)=0.2+0.3=0.5$，$P(Y=1)=0.3+0.2=0.5$。
+
+$$
+E[X]=0.5,\quad E[Y]=0.5,\quad E[XY]=1\cdot1\cdot0.2=0.2,
+$$
+
+$$
+\operatorname{Cov}(X,Y)=0.2-0.5\cdot0.5=-0.05.
+$$
+
+$\operatorname{Var}(X)=E[X^2]-(E[X])^2=0.5-0.25=0.25$，同理 $\operatorname{Var}(Y)=0.25$，
+
+$$
+\rho=\frac{-0.05}{\sqrt{0.25}\sqrt{0.25}}=\frac{-0.05}{0.25}=-0.2.
+$$
+
+独立性判定：$p(0,0)=0.2$，而 $P(X=0)P(Y=0)=0.25$，不相等，故不独立。
+
+检验：四个格子概率之和 $0.2+0.3+0.3+0.2=1$，边缘相加均为 $1$；$\rho=-0.2$ 落在 $[-1,1]$ 内；对角格概率 $(0.2,0.2)$ 小于独立时的 $0.25$，说明 $X$ 与 $Y$ 呈负相关，与 $\rho$ 的符号一致。
+
+**习题.**
+
+- D1 设 $X,Y$ 独立，$E[X]=1$、$E[Y]=2$、$E[X^2]=3$、$E[Y^2]=6$，求 $E[XY]$、$\operatorname{Cov}(X,Y)$、$\operatorname{Var}(X+Y)$。
+- D1 设 $\sigma_X=2$、$\sigma_Y=5$、$\rho=0.6$，求 $\operatorname{Cov}(X,Y)$。
+- D2 设联合分布为 $p(0,0)=0.1$、$p(0,1)=0.2$、$p(1,0)=0.4$、$p(1,1)=0.3$，求 $\operatorname{Cov}(X,Y)$ 并判断是否独立。
+- D2 设 $X,Y$ 独立且均服从 $U(0,1)$，求 $P(X+Y\le1)$ 与 $\operatorname{Var}(X-Y)$。
+- D3 设 $(X,Y)$ 服从二元正态且 $\rho=0$，证明 $X$ 与 $Y$ 独立。
+
+**习题答案.**
+
+1. $E[XY]=E[X]E[Y]=2$；$\operatorname{Cov}=2-1\cdot2=0$；$\operatorname{Var}(X)=3-1=2$，$\operatorname{Var}(Y)=6-4=2$，$\operatorname{Var}(X+Y)=2+2=4$。检验：$E[(X+Y)^2]=E[X^2]+2E[XY]+E[Y^2]=3+4+6=13$，$E[X+Y]^2=9$，$13-9=4$，与方差相加一致。
+2. $\operatorname{Cov}=\rho\sigma_X\sigma_Y=0.6\cdot2\cdot5=6$。检验：$|\rho|\le1$ 成立，协方差符号与 $\rho$ 相同。
+3. $P(X=0)=0.3$，$P(X=1)=0.7$，$P(Y=0)=0.5$，$P(Y=1)=0.5$；$E[X]=0.7$，$E[Y]=0.5$，$E[XY]=0.3$；$\operatorname{Cov}=0.3-0.35=-0.05$。$p(0,0)=0.1$ 与 $P(X=0)P(Y=0)=0.15$ 不等，不独立。检验：格子之和为 $1$，边缘 $0.3+0.7=1$、$0.5+0.5=1$。
+4. 单位正方形上直线 $x+y=1$ 下方的三角形面积为 $1/2$，故 $P(X+Y\le1)=0.5$。$\operatorname{Var}(X-Y)=\operatorname{Var}(X)+\operatorname{Var}(-Y)=1/12+1/12=1/6$。检验：$U(0,1)$ 的方差为 $(1-0)^2/12=1/12$，独立时差与和的方差相同，均为 $1/6$。
+5. 二元正态密度为 $f(x,y)=\dfrac{1}{2\pi\sigma_1\sigma_2\sqrt{1-\rho^2}}\exp\!\left(-\dfrac{1}{2(1-\rho^2)}\left[\dfrac{(x-\mu_1)^2}{\sigma_1^2}-2\rho\dfrac{(x-\mu_1)(y-\mu_2)}{\sigma_1\sigma_2}+\dfrac{(y-\mu_2)^2}{\sigma_2^2}\right]\right)$。代入 $\rho=0$，交叉项消失，$\sqrt{1-\rho^2}=1$，指数拆成两项之和，密度等于两个一元正态密度之积，故独立。检验：$\rho=0$ 时协方差为零；反之若独立则协方差必为零，两条方向在该分布族内都成立。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出独立、条件独立与期望分解的记号，以及独立同分布假设在机器学习中的位置。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 multivariate_normal 的协方差参数与 cov 计算接口，用于验证二元正态的密度分解。
+
+## 第 2 章 统计估计与推断
+
+### 2.1 极大似然估计
+
+**定义.** 设样本 $x_1,\dots,x_n$ 独立同分布，分布族为 $\{p(x;\theta)\}_{\theta\in\Theta}$。似然函数（likelihood）为
+
+$$
+L(\theta)=\prod_{i=1}^{n}p(x_i;\theta),
+$$
+
+对数似然为 $\ell(\theta)=\sum_{i=1}^{n}\log p(x_i;\theta)$。极大似然估计（maximum likelihood estimation，MLE）是使 $L$ 或 $\ell$ 最大的参数 $\hat\theta$。当 $\ell$ 可微且最大值在参数空间内点取到，$\hat\theta$ 满足得分方程（score equation）
+
+$$
+\nabla_\theta\ell(\theta)=0.
+$$
+
+**性质.**
+
+1. 对数严格单调递增，$L$ 与 $\ell$ 的极大点相同，乘积转为求和可避免 $n$ 较大时的下溢。
+2. 独立同分布时 $\ell(\theta)=\sum_i\log p(x_i;\theta)$，其梯度是各样本得分之和 $\sum_i\nabla_\theta\log p(x_i;\theta)$。
+3. 不变性：若 $\hat\theta$ 是 $\theta$ 的 MLE，$g$ 为一一映射，则 $g(\hat\theta)$ 是 $g(\theta)$ 的 MLE。
+4. 分类模型最小化交叉熵等价于最大化对数似然：$-\ell$ 即样本平均负对数似然。
+
+**公式.** 伯努利分布的 MLE。$x_i\in\{0,1\}$，$p(x_i;p)=p^{x_i}(1-p)^{1-x_i}$，故
+
+$$
+\ell(p)=\Big(\sum_i x_i\Big)\log p+\Big(n-\sum_i x_i\Big)\log(1-p).
+$$
+
+令导数为零：
+
+$$
+\frac{d\ell}{dp}=\frac{\sum_i x_i}{p}-\frac{n-\sum_i x_i}{1-p}=0
+\ \Rightarrow\ (1-p)\sum_i x_i=p\Big(n-\sum_i x_i\Big)
+\ \Rightarrow\ \hat p=\frac1n\sum_i x_i.
+$$
+
+二阶导数 $-\dfrac{\sum_i x_i}{p^2}-\dfrac{n-\sum_i x_i}{(1-p)^2}<0$，极大点成立。适用条件 $0<p<1$ 且 $0<\sum_i x_i<n$；样本全为 $0$ 或全为 $1$ 时极大点落在边界。
+
+正态分布的 MLE：$\ell(\mu,\sigma^2)=-\dfrac n2\log(2\pi\sigma^2)-\dfrac{1}{2\sigma^2}\sum_i(x_i-\mu)^2$，对 $\mu$ 求导得 $\hat\mu=\bar x$；对 $\sigma^2$ 求导得 $\hat\sigma^2=\dfrac1n\sum_i(x_i-\bar x)^2$。无偏性由恒等式
+
+$$
+\sum_i(x_i-\bar x)^2=\sum_i(x_i-\mu)^2-n(\bar x-\mu)^2
+$$
+
+得到：取期望为 $n\sigma^2-\sigma^2=(n-1)\sigma^2$，故 $\hat\sigma^2$ 的期望为 $\frac{n-1}{n}\sigma^2$，无偏版本为除以 $n-1$。
+
+**计算.** 抛硬币 $10$ 次出现 $7$ 次正面，$\hat p=0.7$。对数似然为
+
+$$
+\ell(0.7)=7\log0.7+3\log0.3=7(-0.3567)+3(-1.2040)=-6.1089,
+$$
+
+对应似然 $e^{-6.1089}\approx2.21\times10^{-3}$。
+
+**例题.** 设 $x_1,\dots,x_n$ 独立服从 $U(0,\theta)$，求 $\theta$ 的 MLE。
+
+解：单样本密度为 $1/\theta$（$0\le x\le\theta$），其余为 $0$。似然只在所有样本都不超过 $\theta$ 时为正：
+
+$$
+L(\theta)=\theta^{-n}\ \ (\theta\ge\max_i x_i),\qquad L(\theta)=0\ \ (\theta<\max_i x_i).
+$$
+
+在可行区间 $[\max_i x_i,+\infty)$ 上 $\theta^{-n}$ 严格递减，最大值在左端点取到：
+
+$$
+\hat\theta=\max_i x_i.
+$$
+
+检验：$\hat\theta$ 处似然为 $(\max_i x_i)^{-n}$；任何更大的 $\theta$ 给出更小的值；任何更小的 $\theta$ 使似然为 $0$。该例中导数在可行区间内恒为负，极值在边界，得分方程没有内点解，说明 MLE 的求解需要同时检查边界。
+
+**习题.**
+
+- D1 伯努利样本 $n=20$、$\sum_i x_i=5$，求 $\hat p$。
+- D1 正态样本 $\bar x=3$、$\frac1n\sum_i(x_i-\bar x)^2=4$，求 $\hat\mu$、$\hat\sigma^2$ 与无偏方差估计。
+- D2 设 $x_i$ 独立服从参数为 $\lambda$ 的泊松分布，推导 $\hat\lambda$。
+- D2 设 $x_i$ 独立服从几何分布 $P(X=k)=p(1-p)^{k-1}$（$k\ge1$），推导 $\hat p$。
+- D3 证明 MLE 在一一变换下的不变性。
+
+**习题答案.**
+
+1. $\hat p=5/20=0.25$。检验：$\ell'(0.25)=5/0.25-15/0.75=20-20=0$。
+2. $\hat\mu=3$；$\hat\sigma^2=4$；无偏估计为 $\frac{n}{n-1}\cdot4$，$n$ 已知时按该系数放大。检验：$\hat\sigma^2$ 的期望为 $\frac{n-1}{n}\sigma^2$，放大后期望为 $\sigma^2$。
+3. $\ell(\lambda)=\sum_i(x_i\log\lambda-\lambda-\log x_i!)$，$\ell'(\lambda)=\sum_i x_i/\lambda-n=0$，得 $\hat\lambda=\bar x$；$\ell''=-n\bar x/\lambda^2<0$。检验：泊松分布均值等于 $\lambda$，估计式与矩估计一致。
+4. $\ell(p)=\sum_i\big(\log p+(x_i-1)\log(1-p)\big)=n\log p+\big(\sum_i x_i-n\big)\log(1-p)$，求导得 $n/p-(\sum_i x_i-n)/(1-p)=0$，解得 $\hat p=n/\sum_i x_i=1/\bar x$。检验：$\bar x\ge1$ 时 $\hat p\le1$；样本均值越大，单次成功概率越小。
+5. 设 $\hat\theta$ 最大化 $L(\theta)$，$g$ 为一一映射，记 $\phi=g(\theta)$。由于 $g$ 可逆，$\theta=g^{-1}(\phi)$ 与 $\phi$ 一一对应，$L(g^{-1}(\phi))$ 作为 $\phi$ 的函数在 $\phi=g(\hat\theta)$ 取最大，故 $g(\hat\theta)$ 是 $\phi$ 的 MLE。检验：对 $\theta>0$、$g(\theta)=\log\theta$，若 $\hat\theta=2$，则 $\log\theta$ 的 MLE 为 $\log2$。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出条件分布、期望与独立同分布假设的定义约定，似然的乘积形式建立在独立假设之上。
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：说明交叉熵损失在框架中的实现方式（log_softmax 后取负对数），即负对数似然的计算形式。
+
+### 2.2 最大后验估计
+
+**定义.** 给定参数先验密度 $\pi(\theta)$，后验密度由贝叶斯公式给出：
+
+$$
+p(\theta\mid x_1,\dots,x_n)=\frac{L(\theta)\pi(\theta)}{\int L(\theta')\pi(\theta')\,d\theta'}.
+$$
+
+最大后验估计（maximum a posteriori，MAP）是使后验密度最大的参数：
+
+$$
+\hat\theta_{\mathrm{MAP}}=\arg\max_{\theta}\big[\ell(\theta)+\log\pi(\theta)\big].
+$$
+
+**性质.**
+
+1. 先验为常数时 $\log\pi$ 为常数，MAP 与 MLE 相同。
+2. 高斯先验 $\theta\sim N(0,\tau^2)$ 给出 $\log\pi(\theta)=-\|\theta\|^2/(2\tau^2)+C$，对应二次惩罚，即 L2 正则。
+3. 拉普拉斯先验给出 $\log\pi(\theta)=-\|\theta\|_1/b+C$，对应 L1 惩罚，解在坐标方向上有取零的倾向。
+4. MAP 在一一变换下不保持：后验密度的众数在非线性重参数化后位置改变，MLE 则保持。正则化强度的实际含义依赖参数化方式。
+5. 后验均值最小化平方误差损失，MAP 最小化 $0$-$1$ 损失。
+
+**公式.** 线性回归加高斯先验。模型 $y=Xw+\epsilon$，$\epsilon\sim N(0,\sigma^2I)$，先验 $w\sim N(0,\tau^2I)$。对数后验为
+
+$$
+\log p(w\mid y)=-\frac{1}{2\sigma^2}\|y-Xw\|^2-\frac{1}{2\tau^2}\|w\|^2+C.
+$$
+
+最大化该式等价于最小化
+
+$$
+\|y-Xw\|^2+\lambda\|w\|^2,\qquad \lambda=\frac{\sigma^2}{\tau^2}.
+$$
+
+对 $w$ 求导并令其为零：
+
+$$
+-2X^{\mathsf T}(y-Xw)+2\lambda w=0\ \Rightarrow\ (X^{\mathsf T}X+\lambda I)w=X^{\mathsf T}y.
+$$
+
+$\lambda>0$ 使矩阵正定，$X^{\mathsf T}X$ 奇异时仍有唯一解。
+
+**计算.** 观测 $x=1$，模型 $x\mid\theta\sim N(\theta,1)$，先验 $\theta\sim N(0,4)$。后验精度为 $1/1+1/4=1.25$，后验方差为 $0.8$，后验均值为
+
+$$
+\frac{1/1}{1/1+1/4}\cdot1+\frac{1/4}{1/1+1/4}\cdot0=0.8.
+$$
+
+MAP 与后验均值均为 $0.8$，位于先验均值 $0$ 与观测 $1$ 之间，靠近观测一侧，因为观测精度更高。
+
+**例题.** 二项观测 $k=7$、$n=10$，先验 $\mathrm{Beta}(2,2)$，求 MAP。
+
+解：先验密度正比于 $p^{2-1}(1-p)^{2-1}=p(1-p)$。后验正比于
+
+$$
+p^7(1-p)^3\cdot p(1-p)=p^8(1-p)^4.
+$$
+
+对数后验为 $8\log p+4\log(1-p)+C$，求导得
+
+$$
+\frac{8}{p}-\frac{4}{1-p}=0\ \Rightarrow\ 8(1-p)=4p\ \Rightarrow\ p=\frac{8}{12}=\frac23\approx0.6667.
+$$
+
+检验：MLE 为 $0.7$，先验均值 $0.5$，MAP 位于两者之间并被先验拉向 $0.5$；后验为 $\mathrm{Beta}(9,5)$，其众数为 $(9-1)/(14-2)=2/3$，与求导结果一致，后验均值 $9/14\approx0.643$ 与众数不同。
+
+**习题.**
+
+- D1 伯努利 $k=3$、$n=10$，先验 $\mathrm{Beta}(1,1)$，求 MAP。
+- D1 高斯似然方差 $\sigma^2=1$、先验方差 $\tau^2=4$，求岭回归系数 $\lambda$。
+- D2 单样本 $y=3$，模型 $y\mid w\sim N(w,1)$，先验 $w\sim N(0,4)$，求 MAP 与后验方差。
+- D2 由拉普拉斯先验 $\pi(w)\propto\exp(-|w|/b)$ 推导 L1 惩罚的系数。
+- D3 给出一个非线性重参数化的例子，说明 MAP 的众数位置改变，而 MLE 保持不变。
+
+**习题答案.**
+
+1. 先验为常数，MAP 等于 MLE，$\hat p=0.3$。检验：后验为 $\mathrm{Beta}(4,8)$，众数 $(4-1)/(12-2)=0.3$。
+2. $\lambda=\sigma^2/\tau^2=1/4=0.25$。检验：先验越强（$\tau^2$ 越小），$\lambda$ 越大，惩罚越重。
+3. 后验精度 $1+1/4=1.25$，后验方差 $0.8$，MAP 为 $\frac{1}{1.25}\cdot3=2.4$。检验：$2.4$ 位于 $0$ 与 $3$ 之间，靠近观测；后验方差小于先验方差 $4$ 与似然方差 $1$。
+4. $\log\pi(w)=-|w|/b+C$，负对数后验为 $\frac{1}{2\sigma^2}(y-w)^2+|w|/b+C'$，故 L1 系数为 $2\sigma^2/b$（按目标函数写成平方误差加惩罚时）。检验：$b$ 越小先验越集中在 $0$，惩罚系数越大。
+5. 取 $\theta>0$，先验 $\pi(\theta)=1$（在 $(0,1)$ 上），变换 $\phi=\log\theta$。按变量替换，$\phi$ 的先验密度为 $\pi(e^\phi)e^\phi=e^\phi$，在后验中加入 Jacobian 后众数位置随之改变；而 $\arg\max L(\theta)$ 变换后为 $\log\hat\theta$，不受影响。检验：若后验在 $\theta$ 上的众数为 $0.5$，则在 $\phi$ 上众数满足 $\frac{d}{d\phi}[\ell(e^\phi)+\phi]=0$，即 $\ell'(e^\phi)e^\phi+1=0$，与 $\ell'(\theta)=0$ 不同。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出条件概率与贝叶斯公式的记号，后验密度由该公式得到。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 Beta 分布的 pdf 与 stats 接口，用于核对后验众数与均值。
+
+### 2.3 偏差-方差分解
+
+**定义.** 设数据生成过程 $y=f(x)+\epsilon$，$E[\epsilon]=0$，$\operatorname{Var}(\epsilon)=\sigma^2$，且 $\epsilon$ 与训练集 $D$ 独立。在输入 $x$ 处的估计量为 $\hat f_D(x)$，训练集 $D$ 本身随机。记 $\bar f(x)=E_D[\hat f_D(x)]$，偏差（bias）为 $\bar f(x)-f(x)$，方差为 $\operatorname{Var}_D(\hat f_D(x))$。平方损失下的期望泛化误差为 $E_{D,\epsilon}\big[(y-\hat f_D(x))^2\big]$。
+
+**性质.**
+
+1. 分解式：$E\big[(y-\hat f_D(x))^2\big]=\operatorname{Bias}^2+\operatorname{Var}+\sigma^2$。
+2. $\sigma^2$ 是不可约误差，与估计量无关。
+3. 模型复杂度上升通常降低偏差、提高方差，总误差存在最小值。
+4. 方差随样本量下降，参数估计的方差通常按 $1/n$ 缩小，标准差按 $1/\sqrt n$ 缩小。
+5. 批统计量的偏差与方差可直接代入：批均值 $\bar x_B$ 估计总体均值时偏差为 $0$，方差为 $\sigma^2/B$，批大小决定统计量的噪声水平。
+
+**公式.** 分解的证明。把误差拆成三项：
+
+$$
+y-\hat f_D(x)=\underbrace{(y-f(x))}_{\text{噪声}}+\underbrace{(f(x)-\bar f(x))}_{\text{偏差}}+\underbrace{(\bar f(x)-\hat f_D(x))}_{\text{方差项}}.
+$$
+
+平方展开后有三个交叉项。噪声项与后两项独立，且 $E[y-f(x)]=E[\epsilon]=0$，第一个交叉项的期望为零；偏差项不含 $D$，而 $E_D[\bar f-\hat f_D]=\bar f-\bar f=0$，第二、第三个交叉项的期望也为零。三个平方项的期望分别为 $\sigma^2$、$\operatorname{Bias}^2$、$\operatorname{Var}_D(\hat f_D)$，相加即得分解式。适用条件：$\epsilon$ 与 $D$ 独立，二阶矩存在。
+
+**计算.** 设某估计量在某点的偏差为 $0.1$、方差为 $0.04$、噪声方差为 $0.09$，则
+
+$$
+\text{MSE}=0.1^2+0.04+0.09=0.01+0.04+0.09=0.14.
+$$
+
+其中方差项占 $0.04/0.14=28.6\%$，偏差平方占 $0.01/0.14=7.1\%$。
+
+**例题.** 总体均值 $\mu$，样本均值 $\bar x$ 的方差为 $\sigma^2/n$。考虑收缩估计 $\hat\mu=\alpha\bar x$（$0\le\alpha\le1$），求偏差、方差、均方误差与最优 $\alpha$。
+
+解：$E[\hat\mu]=\alpha\mu$，偏差为 $(\alpha-1)\mu$，平方后为 $(1-\alpha)^2\mu^2$；$\operatorname{Var}(\hat\mu)=\alpha^2\sigma^2/n$。因此
+
+$$
+\text{MSE}(\alpha)=(1-\alpha)^2\mu^2+\alpha^2\frac{\sigma^2}{n}.
+$$
+
+对 $\alpha$ 求导并令其为零：
+
+$$
+-2(1-\alpha)\mu^2+2\alpha\frac{\sigma^2}{n}=0\ \Rightarrow\ \alpha^*=\frac{\mu^2}{\mu^2+\sigma^2/n}.
+$$
+
+检验：$\alpha^*$ 落在 $[0,1]$ 内；$\sigma^2/n\to0$ 时 $\alpha^*\to1$，退化为无偏的样本均值；$\mu=0$ 时 $\alpha^*=0$，估计取常数 $0$，均方误差为零。二阶导数为 $2\mu^2+2\sigma^2/n>0$，确为极小点。
+
+**习题.**
+
+- D1 偏差 $0.2$、方差 $0.05$、噪声方差 $0.1$，求均方误差。
+- D1 用 $n$ 个独立样本的均值估计 $\mu$，写出偏差与方差。
+- D2 设 $\hat\mu=\alpha\bar x$，$\mu=2$、$\sigma^2=9$、$n=36$，求最优 $\alpha$ 与对应的均方误差。
+- D2 用多项式拟合阶数说明复杂度上升时偏差与方差的变化方向。
+- D3 证明分解式中三个交叉项的期望为零。
+- D3 用 $k$ 近邻平均估计回归函数，方差为 $\sigma^2/k$，偏差约为 $c/k$。写出均方误差并求最优 $k$。
+
+**习题答案.**
+
+1. $0.2^2+0.05+0.1=0.04+0.05+0.1=0.19$。检验：各项非负，和大于噪声项 $0.1$。
+2. 偏差 $E[\bar x]-\mu=\mu-\mu=0$；方差 $\sigma^2/n$。检验：$n=1$ 时方差等于单样本方差，$n\to\infty$ 时趋于 $0$。
+3. $\sigma^2/n=9/36=0.25$，$\alpha^*=4/(4+0.25)=0.9412$。$\text{MSE}=(0.0588)^2\cdot4+(0.9412)^2\cdot0.25=0.0138+0.2215=0.2353$。检验：无偏估计的 MSE 为 $0.25$，收缩后 $0.2353$ 更小，说明引入少量偏差换取的方差下降更多。
+4. 低阶多项式容量小，拟合值的期望偏离真实函数，偏差大，方差小；阶数升高后拟合能贴合训练集，偏差下降，但参数增多使训练集扰动对拟合曲线的影响放大，方差上升。检验：极端情形下插值多项式在训练点误差为零（偏差为零），而样本扰动会大幅改变曲线形状（方差很大）。
+5. 噪声项与后两项独立，$E[\epsilon]=0$；偏差项不含 $D$；$E_D[\bar f-\hat f_D]=0$。三个交叉项分别为 $E[\epsilon]\cdot E[\cdot]=0$、$(f-\bar f)E_D[\bar f-\hat f_D]=0$、$E[\epsilon]\cdot E_D[\bar f-\hat f_D]=0$。检验：分解式的期望等于三项期望之和，与直接展开一致。
+6. $\mathrm{MSE}(k)=c^2/k^2+\sigma^2/k$。对 $k$ 求导得 $-2c^2/k^3-\sigma^2/k^2=0$，解得 $k^*=2c^2/\sigma^2$；二阶导 $6c^2/k^4+2\sigma^2/k^3>0$，故为极小点。检验：$\sigma^2$ 增大时 $k^*$ 减小，需要更强的平滑；$c$ 增大时 $k^*$ 增大，邻域需缩小以降低偏差。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出期望、方差与独立性的运算规则，分解式中的交叉项消去依赖这些规则。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出样本均值与方差统计量的分布接口，用于数值核对偏差与方差项。
+
+### 2.4 大数定律与中心极限定理
+
+**定义.** 依概率收敛：对任意 $\epsilon>0$，$P(|X_n-X|>\epsilon)\to0$。弱大数定律（weak law of large numbers，WLLN）指出独立同分布样本的均值依概率收敛到期望。中心极限定理（central limit theorem，CLT）指出标准化样本均值依分布收敛到标准正态分布。
+
+**性质.**
+
+1. 马尔可夫不等式：对非负随机变量 $Z$ 与 $a>0$，$P(Z\ge a)\le E[Z]/a$。
+2. 切比雪夫不等式：$P(|X-\mu|\ge a)\le\sigma^2/a^2$。
+3. WLLN：独立同分布、方差 $\sigma^2<\infty$ 时，$P(|\bar X-\mu|>\epsilon)\le\sigma^2/(n\epsilon^2)\to0$。
+4. CLT：独立同分布、$E[X]=\mu$、$\operatorname{Var}(X)=\sigma^2<\infty$ 时，$\sqrt n(\bar X-\mu)/\sigma\xrightarrow{d}N(0,1)$。
+5. 标准误为 $\sigma/\sqrt n$；CLT 的近似误差由 Berry-Esseen 界控制，量级为 $O(1/\sqrt n)$。
+
+**公式.** 马尔可夫不等式的证明。由
+
+$$
+Z=Z\mathbf 1_{Z\ge a}+Z\mathbf 1_{Z<a}\ge a\mathbf 1_{Z\ge a},
+$$
+
+取期望得 $E[Z]\ge aP(Z\ge a)$，移项即得。非负条件保证 $Z\mathbf 1_{Z<a}\ge0$，否则该步不成立。
+
+切比雪夫不等式：对 $(X-\mu)^2$ 与 $a^2$ 应用马尔可夫不等式，
+
+$$
+P\big((X-\mu)^2\ge a^2\big)\le\frac{E[(X-\mu)^2]}{a^2}=\frac{\sigma^2}{a^2},
+$$
+
+左端事件与 $\{|X-\mu|\ge a\}$ 相同。
+
+WLLN：$\operatorname{Var}(\bar X)=\sigma^2/n$，代入切比雪夫得 $P(|\bar X-\mu|>\epsilon)\le\sigma^2/(n\epsilon^2)$，右端随 $n\to\infty$ 趋于 $0$。
+
+CLT 的证明思路（特征函数）。令 $Y_i=(X_i-\mu)/\sigma$，则 $E[Y_i]=0$、$E[Y_i^2]=1$，特征函数 $\varphi(t)=E[e^{itY_i}]$ 满足 $\varphi(0)=1$、$\varphi'(0)=0$、$\varphi''(0)=-1$。独立和的特征函数为各特征函数之积，故
+
+$$
+\varphi_{Z_n}(t)=\left[\varphi\!\left(\frac{t}{\sqrt n}\right)\right]^n,\qquad Z_n=\frac{1}{\sqrt n}\sum_{i=1}^nY_i.
+$$
+
+由二阶泰勒展开，$\varphi(s)=1-\dfrac{s^2}{2}+o(s^2)$（$s\to0$）。代入 $s=t/\sqrt n$：
+
+$$
+\varphi_{Z_n}(t)=\left(1-\frac{t^2}{2n}+o\!\left(\frac1n\right)\right)^n\to e^{-t^2/2},
+$$
+
+右端为 $N(0,1)$ 的特征函数。关键引理是 Lévy 连续性定理：特征函数逐点收敛到连续函数，则相应分布依分布收敛到该函数对应的分布。适用条件：独立同分布、方差有限；方差无穷时标准化后的极限可以偏离正态分布。
+
+**计算.** 设 $\sigma=10$，要求 $95\%$ 置信水平的边际误差 $m=0.5$。由 $z_{0.975}\sigma/\sqrt n=m$ 解出
+
+$$
+n=\left(\frac{1.96\cdot10}{0.5}\right)^2=(39.2)^2\approx1536.6,
+$$
+
+向上取整为 $n=1537$。
+
+**例题.** 抛硬币 $n=100$，真实 $p=0.5$，用 CLT 近似 $P(|\hat p-0.5|\le0.08)$。
+
+解：$\operatorname{Var}(\hat p)=p(1-p)/n=0.25/100=0.0025$，标准差 $0.05$。标准化得
+
+$$
+z=\frac{0.08}{0.05}=1.6,\qquad P(|Z|\le1.6)=2\Phi(1.6)-1=2\cdot0.9452-1=0.8904.
+$$
+
+检验：切比雪夫给出的下界为 $1-\sigma^2/(n\epsilon^2)=1-0.0025/0.0064=0.6094$，CLT 近似值 $0.8904$ 高于该下界，符合不等式方向；$n$ 增大时两者都趋近 $1$。
+
+**习题.**
+
+- D1 设 $\sigma=4$、$n=64$，求 $\bar X$ 的标准误。
+- D1 设 $\sigma=2$、$n=100$，用切比雪夫求 $P(|\bar X-\mu|\ge0.5)$ 的上界。
+- D2 要求 $95\%$ 边际误差不超过 $0.1$，$\sigma=2$，求所需样本量。
+- D2 设 $n=200$、$p=0.5$，用 CLT 近似 $P(0.4\le\hat p\le0.6)$。
+- D3 证明马尔可夫不等式，并指出证明中哪一步用到非负性。
+
+**习题答案.**
+
+1. $\sigma/\sqrt n=4/8=0.5$。检验：$n$ 扩大 4 倍时标准误减半。
+2. $\sigma^2/(n\epsilon^2)=4/(100\cdot0.25)=4/25=0.16$。检验：上界小于 1，且随 $n$ 增大下降。
+3. $n\ge(z\sigma/m)^2=(1.96\cdot2/0.1)^2=(39.2)^2\approx1536.6$，取 $n=1537$。检验：$n=1537$ 时 $1.96\cdot2/\sqrt{1537}=0.09997<0.1$。
+4. 标准差 $\sqrt{0.25/200}=\sqrt{0.00125}\approx0.03536$，$z=0.1/0.03536\approx2.828$，概率 $2\Phi(2.828)-1\approx2\cdot0.9977-1=0.9954$。检验：区间覆盖 $\pm2.83$ 个标准差，概率接近 $1$，与正态分布尾概率表一致。
+5. 证明见上文：$Z\ge a\mathbf 1_{Z\ge a}$ 依赖 $Z\mathbf 1_{Z<a}\ge0$，即 $Z$ 非负；若 $Z$ 可取负值，该不等式不成立，例如 $Z$ 均匀分布在 $[-1,1]$、$a=0.5$ 时 $P(Z\ge0.5)=0.25$ 而 $E[Z]/a=0$。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出期望、方差与样本均值的记号，切比雪夫不等式与 CLT 的表述依赖这些定义。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 norm.cdf 与 norm.ppf 接口，用于计算 $z$ 分位数与正态近似概率。
+
+### 2.5 置信区间与假设检验
+
+**定义.** 置信区间（confidence interval）是由样本构造的随机区间 $[L(X),U(X)]$，满足 $P(L(X)\le\theta\le U(X))=1-\alpha$，$1-\alpha$ 称为置信水平。假设检验（hypothesis testing）设定原假设 $H_0$ 与备择假设 $H_1$，由检验统计量 $T$ 的取值划定拒绝域，$p$ 值为在 $H_0$ 成立时观测到与当前样本同样极端或更极端结果的概率。第一类错误是 $H_0$ 为真却被拒绝，概率上界为 $\alpha$；第二类错误是 $H_0$ 为假却未拒绝，概率记为 $\beta$，功效为 $1-\beta$。
+
+**性质.**
+
+1. $z$ 区间：$\sigma$ 已知、样本均值近似正态时，$\bar x\pm z_{\alpha/2}\sigma/\sqrt n$。
+2. $t$ 区间：$\sigma$ 未知、用样本标准差 $s$ 替代时，$\bar x\pm t_{\alpha/2,n-1}s/\sqrt n$；$n$ 增大时 $t$ 分位数趋于 $z$。
+3. 区间宽度与 $\sigma/\sqrt n$ 成正比，与 $z_{\alpha/2}$ 成正比；提高置信水平使区间变宽。
+4. 两样本均值差的区间：$(\bar x_1-\bar x_2)\pm z_{\alpha/2}\sqrt{\sigma_1^2/n_1+\sigma_2^2/n_2}$，标准差项由方差可加性得到，独立性是前提。
+5. $p$ 值与 $\alpha$ 比较：$p<\alpha$ 时拒绝 $H_0$；$p$ 值依赖 $H_0$ 的成立，不能解释为 $H_0$ 为真的概率。
+
+**公式.** $z$ 区间的推导。设 $\bar X\sim N(\mu,\sigma^2/n)$，标准化得 $Z=(\bar X-\mu)/(\sigma/\sqrt n)\sim N(0,1)$。由
+
+$$
+P(-z_{\alpha/2}\le Z\le z_{\alpha/2})=1-\alpha
+$$
+
+把不等式逐项变形：
+
+$$
+-z_{\alpha/2}\le\frac{\bar X-\mu}{\sigma/\sqrt n}\le z_{\alpha/2}
+\ \Rightarrow\ -z_{\alpha/2}\frac{\sigma}{\sqrt n}\le\bar X-\mu\le z_{\alpha/2}\frac{\sigma}{\sqrt n}
+\ \Rightarrow\ \bar X-z_{\alpha/2}\frac{\sigma}{\sqrt n}\le\mu\le\bar X+z_{\alpha/2}\frac{\sigma}{\sqrt n}.
+$$
+
+适用条件：$\sigma$ 已知、样本独立、均值近似正态（大样本由 CLT 保证）。
+
+**计算.** $n=25$、$\bar x=10$、$\sigma=2$，$95\%$ 区间：
+
+$$
+\bar x\pm1.96\frac{2}{\sqrt{25}}=10\pm1.96\cdot0.4=10\pm0.784,
+$$
+
+区间为 $[9.216,\,10.784]$，宽度 $1.568$。
+
+**例题.** 两组独立样本：$n_1=64$、$\bar x_1=10.2$、$\sigma_1=2$；$n_2=100$、$\bar x_2=9.4$、$\sigma_2=2.5$。求均值差的双侧 $95\%$ 置信区间，并检验均值差是否为零。
+
+解：差值 $0.8$，标准误
+
+$$
+\mathrm{SE}=\sqrt{\frac{2^2}{64}+\frac{2.5^2}{100}}=\sqrt{0.0625+0.0625}=\sqrt{0.125}\approx0.3536.
+$$
+
+区间：$0.8\pm1.96\cdot0.3536=0.8\pm0.6931$，即 $[0.1069,\,1.4931]$。
+
+检验统计量 $z=0.8/0.3536\approx2.263$，双侧 $p=2(1-\Phi(2.263))=2\cdot0.0118=0.0236<0.05$，拒绝均值差为零的原假设。
+
+检验：区间不包含 $0$，与 $p<\alpha$ 的结论一致；$0.8-1.96\cdot0.3536=0.107>0$，区间下界为正，方向与差值符号一致。
+
+**习题.**
+
+- D1 $n=36$、$\bar x=5$、$\sigma=3$，求 $95\%$ 置信区间。
+- D1 双侧检验 $z=1.96$，求 $p$ 值并判断 $\alpha=0.05$ 时是否拒绝。
+- D2 $n=16$、$s=2$、$\bar x=8$，$t_{0.975,15}=2.131$，求 $95\%$ 区间。
+- D2 两样本 $n_1=n_2=50$、$\sigma_1=\sigma_2=1$、差值 $0.3$，检验是否显著。
+- D3 说明置信区间的频率含义，并指出“真值有 95% 概率落入已计算区间”这一表述的问题。
+
+**习题答案.**
+
+1. 标准误 $3/6=0.5$，区间 $5\pm1.96\cdot0.5=5\pm0.98$，即 $[4.02,\,5.98]$。检验：区间关于 $\bar x$ 对称，宽度 $1.96$。
+2. $p=2(1-\Phi(1.96))=0.05$，在 $\alpha=0.05$ 的边界上恰好拒绝（按 $p\le\alpha$ 判据）。检验：$z$ 等于临界值，区间端点与 $0$ 重合。
+3. 标准误 $s/\sqrt n=2/4=0.5$，区间 $8\pm2.131\cdot0.5=8\pm1.0655$，即 $[6.9345,\,9.0655]$。检验：$t$ 分位数大于 $z=1.96$，区间比同规模的正态区间更宽。
+4. $\mathrm{SE}=\sqrt{1/50+1/50}=\sqrt{0.04}=0.2$，$z=0.3/0.2=1.5$，双侧 $p=2(1-\Phi(1.5))=0.1336>0.05$，不拒绝。检验：区间 $0.3\pm0.392$ 跨越 $0$，与不拒绝的结论一致。
+5. 置信区间的随机性来自样本，构造完成后区间固定，真值也固定，覆盖与否只有 $0$ 和 $1$ 两种结果；$95\%$ 指重复抽样下约 $95\%$ 的区间覆盖真值。已计算出的具体区间不能再赋概率，因此“真值有 95% 概率落入该区间”的表述把随机性错误地放在真值上。检验：若重复 $100$ 次抽样，按定义约有 $95$ 个区间包含 $\mu$，单个区间不承担概率。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出期望、方差与独立性的运算规则，两样本方差可加依赖独立性。
+- SciPy 统计模块（D35）：https://docs.scipy.org/doc/scipy/reference/stats.html 。用途：给出 t 分布、正态分布的 ppf 与检验函数接口，用于计算临界值与 $p$ 值。
+
+## 第 3 章 信息论基础
+
+### 3.1 熵
+
+**定义.** 离散随机变量 $X$ 取值于 $\mathcal X$，概率质量函数为 $p(x)$。熵（entropy）为
+
+$$
+H(X)=-\sum_{x\in\mathcal X}p(x)\log p(x),
+$$
+
+约定 $0\log0=0$。底数为 $2$ 时单位为比特（bit），底数为 $e$ 时为奈特（nat），换算关系为 $1\ \text{nat}=1/\ln2\approx1.4427\ \text{bit}$。
+
+**性质.**
+
+1. 非负：$H(X)\ge0$，因为 $0\le p\le1$ 时 $-\log p\ge0$。
+2. 上界：$H(X)\le\log|\mathcal X|$，等号在均匀分布取到。
+3. 退化分布（某个取值的概率为 $1$）的熵为 $0$。
+4. 熵只由概率分布决定，与随机变量的具体取值无关；对 $X$ 做一一变换熵不变。
+5. 二元分布 $(p,1-p)$ 的熵为 $h(p)=-p\log p-(1-p)\log(1-p)$，在 $p=0.5$ 取最大值 $1$ 比特。
+
+**公式.** 上界的证明借助不等式 $\ln t\le t-1$（$t>0$）。该不等式由 $g(t)=t-1-\ln t$ 得到：$g(1)=0$，$g'(t)=1-1/t$ 在 $(0,1)$ 上为负、在 $(1,\infty)$ 上为正，故 $g$ 在 $t=1$ 取全局最小值 $0$。由此 $\log_2 t=\ln t/\ln2\le(t-1)/\ln2$。
+
+记 $u(x)=1/|\mathcal X|$，则
+
+$$
+H(X)-\log|\mathcal X|=\sum_x p(x)\log\frac{1}{p(x)|\mathcal X|}
+\le\frac{1}{\ln2}\sum_x p(x)\left(\frac{1}{p(x)|\mathcal X|}-1\right)
+=\frac{1}{\ln2}\left(\sum_x\frac{1}{|\mathcal X|}-\sum_x p(x)\right)=0.
+$$
+
+最后一个等号用到 $\sum_x 1/|\mathcal X|=1$ 与 $\sum_x p(x)=1$。等号条件为每个 $p(x)|\mathcal X|=1$，即 $p$ 为均匀分布。适用条件：$p(x)>0$ 的项参与推导，概率为零的项按 $0\log0=0$ 单独处理。
+
+**计算.** 三个二元分布的熵（比特）：
+
+| 分布 $(p,1-p)$ | $h(p)$ |
+| --- | --- |
+| $(0.5,0.5)$ | $1.0000$ |
+| $(0.9,0.1)$ | $0.4690$ |
+| $(0.25,0.75)$ | $0.8113$ |
+
+$h(0.9)=-0.9\log_2 0.9-0.1\log_2 0.1=0.9\cdot0.1520+0.1\cdot3.3219=0.1368+0.3322=0.4690$。
+
+**例题.** 四类分布 $p=(0.5,0.25,0.125,0.125)$，求熵并与上界比较。
+
+解：
+
+$$
+H=-\Big(0.5\log_2 0.5+0.25\log_2 0.25+2\cdot0.125\log_2 0.125\Big).
+$$
+
+逐项计算：$0.5\log_2 0.5=-0.5$，$0.25\log_2 0.25=-0.5$，$0.125\log_2 0.125=-0.375$。故
+
+$$
+H=0.5+0.5+0.375+0.375=1.75\ \text{bit}.
+$$
+
+上界 $\log_2 4=2$ 比特，$1.75<2$，与均匀分布 $p=(0.25,0.25,0.25,0.25)$ 的熵 $2$ 比特相比更小。
+
+检验：概率之和 $0.5+0.25+0.125+0.125=1$；熵的每一项都是 $p_i\log_2(1/p_i)$，即“概率乘以该概率对应的自信息”，$1.75$ 落在 $[0,2]$ 内。
+
+**习题.**
+
+- D1 分布 $(0.5,0.25,0.25)$，求熵。
+- D1 均匀分布取 $8$ 个值，求熵。
+- D2 分布 $(0.6,0.2,0.2)$，求熵并与均匀分布比较。
+- D2 证明一一变换不改变熵。
+- D3 用 $\ln t\le t-1$ 证明 $H(X)\le\log|\mathcal X|$，并写出等号条件。
+
+**习题答案.**
+
+1. $H=0.5\cdot1+0.25\cdot2+0.25\cdot2=1.5$ 比特。检验：三项自信息分别为 $1,2,2$，加权和不超过 $\log_2 3\approx1.585$。
+2. $\log_2 8=3$ 比特。检验：均匀分布达到上界，$8$ 个等概率结果各提供 $3$ 比特自信息。
+3. $H=0.6\log_2(1/0.6)+2\cdot0.2\log_2(1/0.2)=0.6\cdot0.7370+0.4\cdot2.3219=0.4422+0.9288=1.3710$ 比特；均匀分布 $(\frac13,\frac13,\frac13)$ 的熵为 $\log_2 3=1.5850$ 比特，更大。检验：均匀分布熵最大，$1.371<1.585$。
+4. 设 $Y=g(X)$，$g$ 为一一映射，则 $p_Y(g(x))=p_X(x)$。求和变量替换后 $H(Y)=-\sum_x p_X(x)\log p_X(x)=H(X)$。检验：对 $g(x)=2x$，概率不变，熵不变。
+5. 由 $\log_2 t\le(t-1)/\ln2$ 逐项放缩，求和后两个归一化条件抵消，得 $H(X)-\log|\mathcal X|\le0$。等号要求每个正概率项满足 $p(x)|\mathcal X|=1$，即均匀分布；零概率项不参与等号条件。检验：均匀分布时直接计算 $H=\log|\mathcal X|$。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出熵、KL 散度与互信息的定义与机器学习中的用法。
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出熵的公理化定义、上界与典型序列性质的完整推导。
+
+### 3.2 联合熵与条件熵
+
+**定义.** 联合熵（joint entropy）为
+
+$$
+H(X,Y)=-\sum_{x,y}p(x,y)\log p(x,y).
+$$
+
+条件熵（conditional entropy）为在已知 $X$ 后 $Y$ 的剩余不确定度的期望：
+
+$$
+H(Y\mid X)=\sum_x p(x)H(Y\mid X=x)=-\sum_{x,y}p(x,y)\log p(y\mid x).
+$$
+
+**性质.**
+
+1. 链式法则：$H(X,Y)=H(X)+H(Y\mid X)=H(Y)+H(X\mid Y)$。
+2. $H(Y\mid X)\le H(Y)$，等号当且仅当 $X$ 与 $Y$ 独立。
+3. $H(X,Y)\le H(X)+H(Y)$，等号条件与性质 2 相同。
+4. 条件熵非负：$H(Y\mid X)\ge0$。
+5. 多变量链式法则：$H(X_1,\dots,X_n)=\sum_{i=1}^{n}H(X_i\mid X_1,\dots,X_{i-1})$。
+
+**公式.** 链式法则的证明。由 $p(x,y)=p(x)p(y\mid x)$，
+
+$$
+H(X,Y)=-\sum_{x,y}p(x,y)\big[\log p(x)+\log p(y\mid x)\big]
+=-\sum_x p(x)\log p(x)-\sum_{x,y}p(x,y)\log p(y\mid x)=H(X)+H(Y\mid X).
+$$
+
+性质 2 的证明。计算差值并用 $\ln t\le t-1$：
+
+$$
+H(Y)-H(Y\mid X)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}
+=-\sum_{x,y}p(x,y)\log\frac{p(x)p(y)}{p(x,y)}.
+$$
+
+对每个正概率项应用 $\log_2 t\le(t-1)/\ln2$，取 $t=\dfrac{p(x)p(y)}{p(x,y)}$：
+
+$$
+H(Y)-H(Y\mid X)\ge\frac{1}{\ln2}\sum_{x,y}p(x,y)\left(1-\frac{p(x)p(y)}{p(x,y)}\right)
+=\frac{1}{\ln2}\left(1-\sum_x p(x)\sum_y p(y)\right)=0.
+$$
+
+等号要求 $p(x)p(y)=p(x,y)$ 对所有正概率的 $(x,y)$ 成立，即独立。适用条件：离散分布，对连续情形把求和换成积分并用微分熵，结论形式相同但熵可为负。
+
+**计算.** 联合分布 $p(0,0)=0.25$、$p(0,1)=0.25$、$p(1,0)=0.1$、$p(1,1)=0.4$。先算
+
+$$
+H(X,Y)=-(2\cdot0.25\log_2 0.25+0.1\log_2 0.1+0.4\log_2 0.4)=0.5+0.3322+0.5288=1.3610.
+$$
+
+边缘 $p_X=(0.5,0.5)$，$H(X)=1$；$p_Y=(0.35,0.65)$，$H(Y)=0.9341$。由链式法则
+
+$$
+H(Y\mid X)=H(X,Y)-H(X)=1.3610-1=0.3610,
+$$
+
+且 $H(Y\mid X)=0.3610<0.9341=H(Y)$。
+
+**例题.** 联合分布 $p(0,0)=1/2$、$p(0,1)=1/4$、$p(1,0)=1/8$、$p(1,1)=1/8$。求 $H(X,Y)$、$H(X)$、$H(Y)$、$H(Y\mid X)$，并用条件分布的加权平均核对。
+
+解：联合熵
+
+$$
+H(X,Y)=\frac12\log_2 2+\frac14\log_2 4+2\cdot\frac18\log_2 8=0.5+0.5+0.375+0.375=1.75.
+$$
+
+边缘 $p_X=(0.75,0.25)$，$H(X)=0.8113$；$p_Y=(0.625,0.375)$，$H(Y)=0.9540$。由链式法则
+
+$$
+H(Y\mid X)=1.75-0.8113=0.9387.
+$$
+
+直接核对：给定 $X=0$ 时 $P(Y=0)=2/3$、$P(Y=1)=1/3$，条件熵 $h(2/3)=0.9183$；给定 $X=1$ 时 $P(Y=0)=P(Y=1)=1/2$，条件熵 $1$。加权
+
+$$
+0.75\cdot0.9183+0.25\cdot1=0.6887+0.25=0.9387,
+$$
+
+与链式法则一致。
+
+检验：$0.9387<0.9540$，条件熵小于边缘熵，说明 $X$ 提供了关于 $Y$ 的信息；$H(X,Y)=1.75<H(X)+H(Y)=1.7653$，同样符合性质 3。
+
+**习题.**
+
+- D1 设 $X,Y$ 独立，$H(X)=1$、$H(Y)=2$，求 $H(X,Y)$ 与 $H(Y\mid X)$。
+- D1 联合分布四个格子均为 $0.25$，求 $H(X,Y)$。
+- D2 联合分布 $p(0,0)=0.4$、$p(0,1)=0.1$、$p(1,0)=0.1$、$p(1,1)=0.4$，求 $H(X)$、$H(Y)$、$H(Y\mid X)$。
+- D2 用链式法则计算三元分布 $p(0,0,0)=0.5$、$p(0,1,1)=0.5$ 的 $H(X,Y,Z)$。
+- D3 证明 $H(X,Y)\le H(X)+H(Y)$，并给出等号条件。
+
+**习题答案.**
+
+1. 独立时 $H(X,Y)=H(X)+H(Y)=3$，$H(Y\mid X)=H(Y)=2$。检验：链式法则 $3=1+2$。
+2. 四项各 $0.25$，$H=4\cdot0.25\log_2 4=2$ 比特，等于 $\log_2 4$。检验：均匀分布达到上界，$X,Y$ 独立且各为二元均匀。
+3. $p_X=(0.5,0.5)$，$H(X)=1$；$p_Y=(0.5,0.5)$，$H(Y)=1$；联合熵 $H(X,Y)=-(0.4\log_2 0.4)\cdot2-(0.1\log_2 0.1)\cdot2=1.0576+0.6644=1.7220$；$H(Y\mid X)=1.7220-1=0.7220$。检验：$0.7220<1$，$X$ 与 $Y$ 不独立。
+4. 由链式法则逐项：$H(X)=1$（$X$ 等概率取 $0,1$）；给定 $X=0$ 时 $(Y,Z)=(0,0)$ 确定，熵为 $0$；给定 $X=1$ 时 $(Y,Z)=(1,1)$ 确定，熵为 $0$；故 $H(Y,Z\mid X)=0$，$H(X,Y,Z)=1$。检验：联合分布只有两个等概率原子，熵为 $1$ 比特。
+5. 由 $H(X,Y)=H(X)+H(Y\mid X)$ 与 $H(Y\mid X)\le H(Y)$ 直接相加得 $H(X,Y)\le H(X)+H(Y)$。等号要求 $H(Y\mid X)=H(Y)$，即 $X,Y$ 独立。检验：独立时联合熵等于边缘熵之和，二维均匀分布即为例。
+
+引用资料：
+
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出链式法则、条件熵与互信息的完整证明与典型序列解释。
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出条件熵在机器学习中的记号，以及链式法则在序列建模中的用法。
+
+### 3.3 交叉熵与 KL 散度
+
+**定义.** 设 $p$ 与 $q$ 是同一取值集合上的两个概率分布。交叉熵（cross entropy）为
+
+$$
+H(p,q)=-\sum_x p(x)\log q(x),
+$$
+
+相对熵或 KL 散度（Kullback-Leibler divergence）为
+
+$$
+D(p\|q)=\sum_x p(x)\log\frac{p(x)}{q(x)}.
+$$
+
+**性质.**
+
+1. 分解：$H(p,q)=H(p)+D(p\|q)$。
+2. 非负：$D(p\|q)\ge0$，等号当且仅当 $p=q$（几乎处处）。
+3. 不对称：$D(p\|q)\ne D(q\|p)$，除 $p=q$ 外一般不等。
+4. $D(p\|q)$ 不满足三角不等式，因此不构成距离。
+5. 交叉熵的下界为 $H(p)$，$q$ 偏离 $p$ 越远，交叉熵越大。
+
+**公式.** 分解的证明：
+
+$$
+H(p,q)=-\sum_x p(x)\log q(x)=-\sum_x p(x)\log p(x)+\sum_x p(x)\log\frac{p(x)}{q(x)}=H(p)+D(p\|q).
+$$
+
+KL 非负的证明使用对数函数凹性与 Jensen 不等式。先证有限形式：设权重 $p_i\ge0$、$\sum_i p_i=1$，$x_i>0$，则
+
+$$
+\sum_i p_i\ln x_i\le\ln\sum_i p_i x_i.
+$$
+
+证明：两边之差为
+
+$$
+\sum_i p_i\ln x_i-\ln\sum_j p_jx_j=\sum_i p_i\ln\frac{x_i}{\sum_j p_jx_j}
+\le\sum_i p_i\left(\frac{x_i}{\sum_j p_jx_j}-1\right)
+=\frac{\sum_i p_i x_i}{\sum_j p_j x_j}-1=0,
+$$
+
+中间一步用到 $\ln t\le t-1$。把 $x_i=q_i/p_i$ 代入，得
+
+$$
+\sum_i p_i\ln\frac{q_i}{p_i}\le\ln\sum_i p_i\frac{q_i}{p_i}=\ln1=0,
+$$
+
+即 $D(p\|q)\ge0$。等号要求 $q_i/p_i=1$ 对每个正概率项成立，即 $p=q$。
+
+**计算.** $p=(0.5,0.5)$，$q=(0.9,0.1)$。
+
+$$
+H(p)=1,\qquad H(p,q)=-(0.5\log_2 0.9+0.5\log_2 0.1)=0.0760+1.6610=1.7370,
+$$
+
+$$
+D(p\|q)=1.7370-1=0.7370\ \text{bit}.
+$$
+
+**例题.** $p=(0.75,0.25)$，$q=(0.5,0.5)$，求 $H(p,q)$ 与 $D(p\|q)$，并用 KL 的定义式核对。
+
+解：$H(p)=0.75\log_2(4/3)+0.25\log_2 4=0.75\cdot0.4150+0.5=0.3113+0.5=0.8113$。
+
+$$
+H(p,q)=-(0.75\log_2 0.5+0.25\log_2 0.5)=0.75+0.25=1.
+$$
+
+$$
+D(p\|q)=1-0.8113=0.1887.
+$$
+
+直接按定义核对：
+
+$$
+D(p\|q)=0.75\log_2\frac{0.75}{0.5}+0.25\log_2\frac{0.25}{0.5}=0.75\log_2 1.5+0.25\log_2 0.5=0.75\cdot0.5850-0.25=0.4387-0.25=0.1887.
+$$
+
+检验：两种算法结果一致；$H(p,q)=1$ 等于 $q$ 为均匀分布时两类的最大熵，交叉熵不小于 $H(p)=0.8113$。
+
+**习题.**
+
+- D1 $p=(0.5,0.5)$，$q=(0.5,0.5)$，求 $D(p\|q)$。
+- D1 $p=(0.25,0.75)$，$q=(0.25,0.75)$，求 $H(p,q)$。
+- D2 $p=(0.5,0.5)$，$q=(0.25,0.75)$，求 $H(p,q)$ 与 $D(p\|q)$。
+- D2 验证 $D(p\|q)\ne D(q\|p)$：取 $p=(0.5,0.5)$、$q=(0.9,0.1)$，计算两个方向。
+- D3 证明 KL 非负，并说明等号条件。
+- D3 设 $p=(0.5,0.5)$、$q=(1-\epsilon,\epsilon)$，求 $D(p\|q)$ 随 $\epsilon\to0$ 的变化趋势，并取 $\epsilon=0.01$ 计算数值。
+
+**习题答案.**
+
+1. $D=0$。检验：$\log(1)=0$，每一项为零。
+2. $H(p,q)=H(p)=0.25\log_2 4+0.75\log_2(4/3)=0.5+0.3113=0.8113$。检验：$q=p$ 时交叉熵退化为熵。
+3. $H(p,q)=0.5\log_2 4+0.5\log_2(4/3)=1+0.2075=1.2075$；$H(p)=1$；$D=0.2075$。检验：$D\ge0$，且 $q$ 偏离均匀分布后交叉熵大于熵。
+4. $D(p\|q)=0.5\log_2 0.5/0.9+0.5\log_2 0.5/0.1=0.5(-0.8480)+0.5(2.3219)=0.7370$；$D(q\|p)=0.9\log_2 1.8+0.1\log_2 0.2=0.9\cdot0.8480+0.1(-2.3219)=0.7632-0.2322=0.5310$。两个方向不同，$0.7370\ne0.5310$。检验：两个值都非负，且各自等于对应交叉熵减熵。
+5. 由 $\ln x$ 的凹性与 Jensen 不等式得 $\sum p_i\ln(q_i/p_i)\le0$，移项即 $D\ge0$；等号要求每个正概率项 $q_i=p_i$。检验：均匀分布之间的 KL 为零，向偏斜分布计算得正值。
+6. $D=0.5\log_2\frac{0.5}{1-\epsilon}+0.5\log_2\frac{0.5}{\epsilon}$。$\epsilon\to0$ 时第二项 $\log_2\frac{0.5}{\epsilon}\to+\infty$，故 $D\to+\infty$。$\epsilon=0.01$ 时 $\log_2 0.50505=-0.9855$、$\log_2 50=5.6439$，$D=0.5\cdot(-0.9855)+0.5\cdot5.6439=-0.4928+2.8220=2.3292$。检验：$\epsilon=0.1$ 时 $D=0.5\log_2 0.5556+0.5\log_2 5=0.5(-0.8480)+0.5\cdot2.3219=0.7370$，$2.3292>0.7370$，与 $\epsilon$ 减小方向一致。
+
+引用资料：
+
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出交叉熵、相对熵的定义、非负性证明与链式法则。
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：给出交叉熵损失在框架中的归约方式与输入格式，用于对照 $H(p,q)$ 的逐样本求和形式。
+- SciPy special.kl_div（D89）：https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.kl_div.html 。用途：给出逐元素 KL 散度的实现式 $x\ln(x/y)-x+y$，用于核对 $p_i=0$ 处的取值约定与非负性。
+
+### 3.4 互信息
+
+**定义.** 两个随机变量的互信息（mutual information）为
+
+$$
+I(X;Y)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}.
+$$
+
+等价形式：
+
+$$
+I(X;Y)=H(X)-H(X\mid Y)=H(Y)-H(Y\mid X)=H(X)+H(Y)-H(X,Y).
+$$
+
+**性质.**
+
+1. 对称：$I(X;Y)=I(Y;X)$。
+2. 非负：$I(X;Y)\ge0$，等号当且仅当 $X$ 与 $Y$ 独立。
+3. 上界：$I(X;Y)\le\min\{H(X),H(Y)\}$。
+4. 与条件熵的关系：$I(X;Y)=H(X)-H(X\mid Y)$，已知 $Y$ 后 $X$ 的不确定度下降量等于互信息。
+5. 对一一变换不变：$I(X;Y)=I(g(X);Y)$（$g$ 为一一映射）。
+
+**公式.** 对称性的证明：定义式关于 $p(x,y)$、$p(x)p(y)$ 对称，交换 $x$ 与 $y$ 不改变求和值。
+
+非负性的证明。由
+
+$$
+I(X;Y)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}
+=-\sum_{x,y}p(x,y)\log\frac{p(x)p(y)}{p(x,y)},
+$$
+
+对每个正概率项用 $\log_2 t\le(t-1)/\ln2$，取 $t=\dfrac{p(x)p(y)}{p(x,y)}$：
+
+$$
+I(X;Y)\ge\frac{1}{\ln2}\sum_{x,y}p(x,y)\left(1-\frac{p(x)p(y)}{p(x,y)}\right)
+=\frac{1}{\ln2}\left(1-\sum_x p(x)\sum_y p(y)\right)=0.
+$$
+
+等号要求 $p(x,y)=p(x)p(y)$，即独立。
+
+上界的证明：$I=H(X)-H(X\mid Y)$，而 $H(X\mid Y)\ge0$，故 $I\le H(X)$；由对称性同理 $I\le H(Y)$。
+
+**计算.** 联合分布 $p(0,0)=0.25$、$p(0,1)=0.25$、$p(1,0)=0.1$、$p(1,1)=0.4$。
+
+$$
+H(X)=1,\quad H(Y)=0.9341,\quad H(X,Y)=1.3610,
+$$
+
+$$
+I(X;Y)=1+0.9341-1.3610=0.5731\ \text{bit}.
+$$
+
+**例题.** 设 $X$ 等概率取 $\{0,1\}$，$Y=X$ 以概率 $0.9$、$Y=1-X$ 以概率 $0.1$。求 $I(X;Y)$ 与 $H(X\mid Y)$。
+
+解：$H(X)=1$。$Y$ 的边缘分布为 $(0.5,0.5)$，$H(Y)=1$。联合分布为 $p(0,0)=0.45$、$p(0,1)=0.05$、$p(1,0)=0.05$、$p(1,1)=0.45$，联合熵
+
+$$
+H(X,Y)=-(2\cdot0.45\log_2 0.45+2\cdot0.05\log_2 0.05)=2\cdot0.5184+2\cdot0.2161=1.4690.
+$$
+
+$$
+I(X;Y)=1+1-1.4690=0.5310\ \text{bit},\qquad H(X\mid Y)=1-0.5310=0.4690.
+$$
+
+检验：二元对称信道的互信息为 $1-h(a)$，$a=0.1$ 时 $h(0.1)=0.4690$，$1-0.4690=0.5310$，与上式一致；$0.5310\le\min\{1,1\}=1$，符合上界。
+
+**习题.**
+
+- D1 设 $X,Y$ 独立，$H(X)=1$、$H(Y)=2$，求 $I(X;Y)$。
+- D1 设 $Y=X$（完全相关），$H(X)=1$，求 $I(X;Y)$ 与 $H(X\mid Y)$。
+- D2 联合分布 $p(0,0)=0.4$、$p(0,1)=0.1$、$p(1,0)=0.1$、$p(1,1)=0.4$，求 $I(X;Y)$。
+- D2 二元对称信道翻转概率 $0.5$，求 $I(X;Y)$。
+- D3 证明 $I(X;Y)\le H(X)$，并说明等号条件。
+
+**习题答案.**
+
+1. 独立时 $I=0$。检验：定义式中 $p(x,y)=p(x)p(y)$，每一项 $\log1=0$。
+2. $I=H(X)-H(X\mid Y)=1-0=1$；$H(X\mid Y)=0$。检验：$Y$ 完全决定 $X$，互信息等于 $X$ 的全部熵。
+3. $H(X)=H(Y)=1$，$H(X,Y)=-(0.8\log_2 0.4+0.2\log_2 0.1)=0.8\cdot1.3219+0.2\cdot3.3219=1.0576+0.6644=1.7220$；$I=2-1.7220=0.2780$。检验：$0\le0.2780\le1$。
+4. 翻转概率 $0.5$ 时 $Y$ 与 $X$ 独立，$I=0$。检验：$H(Y)=1$，$H(Y\mid X)=1$，差为零。
+5. $I=H(X)-H(X\mid Y)$，条件熵非负给出 $I\le H(X)$；等号要求 $H(X\mid Y)=0$，即 $Y$ 完全决定 $X$（在 $X$ 的正概率取值上）。检验：$Y=X$ 时取等号，独立时取最小值 $0$。
+
+引用资料：
+
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出互信息的定义、对称性、非负性与上界的证明。
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出互信息在特征选择与表示学习中的解释。
+
+### 3.5 数据处理不等式
+
+**定义.** 三个随机变量构成马尔可夫链（Markov chain）$X\to Y\to Z$，当
+
+$$
+p(x,y,z)=p(x)p(y\mid x)p(z\mid y),
+$$
+
+即在给定 $Y$ 时 $Z$ 与 $X$ 条件独立。数据处理不等式（data processing inequality，DPI）断言
+
+$$
+I(X;Z)\le I(X;Y).
+$$
+
+**性质.**
+
+1. 对任意确定性映射 $Z=g(Y)$，$X\to Y\to Z$ 构成马尔可夫链，故 $I(X;g(Y))\le I(X;Y)$。
+2. 特例：$Z=g(X)$ 为确定性函数时 $I(X;g(X))=H(g(X))\le H(X)$，确定性处理不增加信息。
+3. 等号条件：$I(X;Z)=I(X;Y)$ 当且仅当 $Z$ 在给定 $Y$ 时与 $X$ 独立且不丢失 $Y$ 中关于 $X$ 的信息（$X\to Z\to Y$ 也构成马尔可夫链）。
+4. 多级处理的信息不增：$I(X;Z_1\cdots Z_n)\le I(X;Y)\le I(X;X)$。
+5. 量化、压缩、加噪都属于数据处理，因此不可能提高互信息上界。
+
+**公式.** 证明的关键引理是对数和不等式（log-sum inequality）：对非负数列 $a_i,b_i$，
+
+$$
+\sum_i a_i\log\frac{a_i}{b_i}\ \ge\ \Big(\sum_i a_i\Big)\log\frac{\sum_i a_i}{\sum_i b_i}.
+$$
+
+证明：记 $A=\sum_i a_i$、$B=\sum_i b_i$、$p_i=a_i/A$、$q_i=b_i/B$，则
+
+$$
+\sum_i a_i\log\frac{a_i}{b_i}-A\log\frac AB=A\sum_i p_i\log\frac{p_i}{q_i}=A\,D(p\|q)\ \ge0,
+$$
+
+最后一步是 3.3 节已证明的 KL 非负性（由 $\ln t\le t-1$ 与 Jensen 不等式得到）。移项即得引理。
+
+现在证明 DPI。由马尔可夫性，
+
+$$
+p(z\mid x)=\sum_y p(y\mid x)p(z\mid y),\qquad p(z)=\sum_y p(y)p(z\mid y).
+$$
+
+对固定的 $(x,z)$，取 $a_y=p(y\mid x)p(z\mid y)$、$b_y=p(y)p(z\mid y)$，则 $A=p(z\mid x)$、$B=p(z)$，对数和不等式给出
+
+$$
+\log\frac{p(z\mid x)}{p(z)}\ \le\ \frac{1}{p(z\mid x)}\sum_y p(y\mid x)p(z\mid y)\log\frac{p(y\mid x)}{p(y)}.
+$$
+
+两边乘以 $p(x,z)$ 并对 $x,z$ 求和。左端为
+
+$$
+\sum_{x,z}p(x,z)\log\frac{p(z\mid x)}{p(z)}=\sum_{x,z}p(x,z)\log\frac{p(x,z)}{p(x)p(z)}=I(X;Z).
+$$
+
+右端每一项的系数满足 $p(x,z)\dfrac{p(y\mid x)p(z\mid y)}{p(z\mid x)}=p(x,y,z)$，故右端等于
+
+$$
+\sum_{x,y,z}p(x,y,z)\log\frac{p(y\mid x)}{p(y)}=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}=I(X;Y).
+$$
+
+合并得 $I(X;Z)\le I(X;Y)$。适用条件：离散或连续分布，对数底数一致；马尔可夫性是全部推导的前提。
+
+**计算.** $X$ 等概率取 $\{0,1\}$，$Y$ 以 $0.9$ 保持 $X$、以 $0.1$ 翻转；$Z$ 以 $0.9$ 保持 $Y$、以 $0.1$ 翻转。两级串联后
+
+$$
+I(X;Y)=1-h(0.1)=0.5310,\qquad P(Z\ne X)=0.1\cdot0.9+0.9\cdot0.1=0.18,
+$$
+
+$$
+I(X;Z)=1-h(0.18)=1-0.6801=0.3199.
+$$
+
+$0.3199<0.5310$，与 DPI 一致。
+
+**例题.** $X$ 等概率取 $\{0,1,2,3\}$，$Y=g(X)$ 把 $0,1$ 合并为 $a$、把 $2,3$ 合并为 $b$。求 $I(X;Y)$ 并验证不超过 $H(X)$。
+
+解：$H(X)=\log_2 4=2$ 比特。$Y$ 取两个值，每个概率为 $1/2$，$H(Y)=1$ 比特。由于 $Y$ 由 $X$ 确定，$H(Y\mid X)=0$，故
+
+$$
+I(X;Y)=H(Y)-H(Y\mid X)=1-0=1\ \text{bit}.
+$$
+
+检验：$1<2=H(X)$，确定性合并丢失了 $1$ 比特；$I(X;Y)=H(Y)$ 说明 $Y$ 的信息全部来自 $X$，符合 $I(X;g(X))=H(g(X))$ 的特例。
+
+**习题.**
+
+- D1 设 $I(X;Y)=0.8$，$Z=g(Y)$ 为确定性映射，写出 $I(X;Z)$ 的上界。
+- D1 设 $X$ 等概率取 $4$ 个值，$Y$ 把 $4$ 个值合并为 $2$ 个等概率值，求 $I(X;Y)$。
+- D2 二元对称信道翻转概率 $0.1$，再串联一级翻转概率 $0.2$ 的信道，求两级后的 $I(X;Z)$ 并与 $I(X;Y)$ 比较。
+- D2 说明为什么对 $Y$ 加独立噪声后 $I(X;Y')$ 不超过 $I(X;Y)$。给出 $Y'=Y+N$ 时的一个数值例子。
+- D3 用对数和不等式写出 DPI 的证明步骤，并指出哪一步用到马尔可夫性。
+- D2 设 $X\sim U(0,1)$ 经 $b=3$ 位均匀量化，步长 $\Delta=1/7$。用 $\Delta^2/12$ 的量化噪声功率与信号方差 $1/12$ 计算信噪比，并说明量化后互信息不增的依据。
+
+**习题答案.**
+
+1. $I(X;Z)\le0.8$。检验：确定性映射属于数据处理，信息不增。
+2. $H(X)=2$，$H(Y)=1$，$H(Y\mid X)=0$，$I=1$ 比特。检验：$I=H(Y)\le H(X)$。
+3. 等效翻转概率 $0.1\cdot0.8+0.9\cdot0.2=0.08+0.18=0.26$，$I(X;Z)=1-h(0.26)=1-0.8256=0.1744$；$I(X;Y)=1-h(0.1)=0.5310$。检验：$0.1744<0.5310$。
+4. $Y'$ 由 $Y$ 与独立噪声决定，$X\to Y\to Y'$ 构成马尔可夫链，DPI 给出 $I(X;Y')\le I(X;Y)$。数值例子：$Y$ 为 $X$ 的翻转概率 $0.1$ 的副本，$N$ 使 $Y'$ 再以 $0.2$ 翻转，则 $I(X;Y')=1-h(0.26)=0.1744<0.5310$。检验：噪声越强，互信息越小。
+5. 步骤为：写出 $p(z\mid x)=\sum_y p(y\mid x)p(z\mid y)$ 与 $p(z)=\sum_y p(y)p(z\mid y)$；对对数和不等式取 $a_y$、$b_y$；乘以 $p(x,z)$ 求和；利用 $p(x,z)p(y\mid x)p(z\mid y)/p(z\mid x)=p(x,y,z)$ 化简右端。其中把 $p(z\mid x)$ 写成只通过 $Y$ 的乘积形式这一步用到马尔可夫性。检验：最终左端为 $I(X;Z)$、右端为 $I(X;Y)$，不等式方向与 DPI 一致。
+6. $\sigma_q^2=\Delta^2/12=(1/49)/12$，$\sigma_x^2=1/12$，比值为 $49$，$\mathrm{SNR}=10\log_{10}49=16.90$ dB。量化映射 $Y=g(X)$ 是确定性的，$X\to Y$ 构成马尔可夫链，DPI 给出 $I(X;Y)\le I(X;X)=H(X)$。检验：电平数每增加一位约翻倍，信噪比约提高 $6$ dB；$b=4$ 时 $\Delta=1/15$，$\mathrm{SNR}=10\log_{10}225=23.52$ dB，比 $16.90$ 高 $6.62$ dB。
+
+引用资料：
+
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出数据处理不等式、对数和不等式与马尔可夫链的完整证明。
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出互信息与数据处理在表示学习中的解释。
+- Efficient Integer-Arithmetic-Only Inference（P06）：https://arxiv.org/abs/1712.05877 。用途：给出仿射量化的零点与整数算术形式，用于说明量化映射 $Y=g(X)$ 的结构。
+
+## 第 4 章 信息论在语言模型中的应用
+
+### 4.1 softmax 与交叉熵损失
+
+**定义.** 给定 logits $\mathbf z=(z_1,\dots,z_K)$，softmax 输出
+
+$$
+q_k=\frac{\exp(z_k)}{\sum_{j=1}^{K}\exp(z_j)},\qquad k=1,\dots,K.
+$$
+
+目标分布为 $\mathbf p$（通常为 one-hot 标签），交叉熵损失为
+
+$$
+L(\mathbf z)=-\sum_{k=1}^{K}p_k\log q_k.
+$$
+
+**性质.**
+
+1. 平移不变：$q(\mathbf z+c\mathbf 1)=q(\mathbf z)$，对任意常数 $c$。
+2. $L=H(p,q)$；当 $p$ 为 one-hot（目标类为 $y$）时，$L=-z_y+\log\sum_j e^{z_j}=\log\mathrm{sumexp}(\mathbf z)-z_y$。
+3. 对 logits 的梯度为 $\nabla_{\mathbf z}L=\mathbf q-\mathbf p$。
+4. 梯度各分量之和为零：$\sum_j(q_j-p_j)=1-1=0$，一次更新只改变 logits 的相对大小。
+5. 每个梯度分量落在 $[-1,1]$ 内，交叉熵损失的下界为 $H(p)$。
+
+**公式.** softmax 的雅可比矩阵。记 $S=\sum_j e^{z_j}$，则
+
+$$
+\frac{\partial q_k}{\partial z_j}=\frac{\delta_{kj}e^{z_k}S-e^{z_k}e^{z_j}}{S^2}=\delta_{kj}q_k-q_kq_j=q_k(\delta_{kj}-q_j).
+$$
+
+对损失求导，把 $p_k$ 视为常数：
+
+$$
+\frac{\partial L}{\partial z_j}=-\sum_k p_k\frac{1}{q_k}\frac{\partial q_k}{\partial z_j}
+=-\sum_k p_k(\delta_{kj}-q_j)=-p_j+q_j\sum_k p_k=q_j-p_j.
+$$
+
+适用条件：$q_k>0$（由指数函数保证），$\sum_k p_k=1$。量纲：logits 无量纲，损失以对数底数的单位计（自然对数时为奈特）。
+
+**计算.** $\mathbf z=(2,1,0)$，目标类 $y=0$。
+
+$$
+e^2=7.3891,\quad e^1=2.7183,\quad e^0=1,\quad S=11.1074,
+$$
+
+$$
+\mathbf q=(0.6652,\ 0.2447,\ 0.0900),\qquad L=-\ln0.6652=0.4076.
+$$
+
+$$
+\nabla_{\mathbf z}L=\mathbf q-\mathbf p=(0.6652-1,\ 0.2447,\ 0.0900)=(-0.3348,\ 0.2447,\ 0.0900).
+$$
+
+**例题.** $\mathbf z=(1,2,3)$，目标类 $y=2$。求 softmax、损失与梯度，并说明梯度下降一步后目标类 logit 的变化方向。
+
+解：
+
+$$
+e^1=2.7183,\quad e^2=7.3891,\quad e^3=20.0855,\quad S=30.1929,
+$$
+
+$$
+\mathbf q=(0.0900,\ 0.2447,\ 0.6652),\qquad L=-\ln0.6652=0.4076.
+$$
+
+$$
+\nabla_{\mathbf z}L=\mathbf q-\mathbf p=(0.0900,\ 0.2447,\ -0.3348).
+$$
+
+梯度下降更新 $\mathbf z\leftarrow\mathbf z-\eta\nabla_{\mathbf z}L$，目标类分量为 $-0.3348$，减去负值使 $z_2$ 增大；另外两类分量取正，更新后减小。取 $\eta=0.5$，更新后 $\mathbf z'=(0.9550,\ 1.8776,\ 3.1674)$，目标类 logit 增加 $0.1674$。
+
+检验：梯度之和 $0.0900+0.2447-0.3348=0$，与性质 4 一致；$L=\log(e^1+e^2+e^3)-3=\ln30.1929-3=3.4076-3=0.4076$，与直接计算一致；更新后目标类概率上升，损失下降。
+
+**习题.**
+
+- D1 $\mathbf z=(0,0)$，求 softmax 与 one-hot 目标类 $0$ 的损失。
+- D1 $\mathbf z=(1,1)$，求 softmax 与梯度。
+- D2 $\mathbf z=(2,0,0)$，目标类 $1$，求损失与梯度。
+- D2 用 $\log\mathrm{sumexp}$ 形式验证 $L=\log\sum_j e^{z_j}-z_y$ 的梯度为 $\mathbf q-\mathbf p$。
+- D3 证明 softmax 的平移不变性，并说明数值实现中减去最大值的理由。
+
+**习题答案.**
+
+1. $q=(0.5,0.5)$，$L=-\ln0.5=0.6931$。检验：两类等概率，损失等于 $\ln2$。
+2. $q=(0.5,0.5)$，$\nabla L=(0.5,0.5)-(1,0)=(-0.5,0.5)$。检验：梯度之和为零。
+3. $q=(0.7865,0.1067,0.1067)$，$L=-\ln0.1067=2.2379$；梯度 $(0.7865,-0.8933,0.1067)$。检验：$-\ln0.1067=2.2379$，梯度最大绝对值 $0.8933<1$。
+4. $\log\sum_j e^{z_j}$ 对 $z_j$ 的导数为 $e^{z_j}/\sum_i e^{z_i}=q_j$，$-z_y$ 对 $z_j$ 的导数为 $-\delta_{jy}$，故梯度为 $q_j-\delta_{jy}$，与 $\mathbf q-\mathbf p$（one-hot）一致。检验：两种写法给出同一向量。
+5. $q_k(\mathbf z+c\mathbf 1)=\dfrac{e^{z_k+c}}{\sum_j e^{z_j+c}}=\dfrac{e^c e^{z_k}}{e^c\sum_j e^{z_j}}=q_k(\mathbf z)$。实现中若 $z_k$ 很大，$e^{z_k}$ 溢出为无穷，减去 $\max_j z_j$ 后指数自变量不超过 $0$，结果不变且不溢出。检验：减去最大值前后 softmax 相同，数值上避免上溢。
+
+引用资料：
+
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：给出 logits 输入、目标类别索引与归约方式的语义，以及内部 log_softmax 与 NLL 的组合。
+- Attention Is All You Need（P04）：https://arxiv.org/abs/1706.03762 。用途：给出 softmax 在注意力权重计算中的用法与缩放因子的位置。
+
+### 4.2 困惑度
+
+**定义.** 语言模型在长度为 $N$ 的序列上给出每个 token 的条件概率 $p(x_i\mid x_{<i})$。困惑度（perplexity，PPL）为
+
+$$
+\mathrm{PPL}=\exp\!\left(-\frac1N\sum_{i=1}^{N}\log p(x_i\mid x_{<i})\right),
+$$
+
+对数取自然对数。若对数取以 $2$ 为底，则 $\mathrm{PPL}=2^{H}$，$H$ 为平均每 token 的交叉熵（比特）。
+
+**性质.**
+
+1. $\mathrm{PPL}\ge1$，当每个 token 的概率都为 $1$ 时取最小值 $1$。
+2. 词表大小为 $V$ 且模型输出均匀分布时，$\mathrm{PPL}=V$。
+3. $\mathrm{PPL}$ 是各 token 概率倒数的几何平均：$\mathrm{PPL}=\big(\prod_i 1/p_i\big)^{1/N}$。
+4. 以 $2$ 为底时，$\log_2\mathrm{PPL}$ 等于平均每 token 的比特数。
+5. $\mathrm{PPL}$ 依赖分词方式与词表大小，跨分词器直接比较没有意义；同一分词器、同一测试集上的数值才可比较。
+
+**公式.** 等价形式的推导。令 $L_i=-\log p_i$，则
+
+$$
+\log\mathrm{PPL}=\frac1N\sum_i L_i=\frac1N\sum_i\log\frac{1}{p_i}=\log\left(\prod_i\frac{1}{p_i}\right)^{1/N},
+$$
+
+两边取指数得 $\mathrm{PPL}=\big(\prod_i 1/p_i\big)^{1/N}$。若换底为 $2$，$\log_2\mathrm{PPL}=\frac1N\sum_i\log_2(1/p_i)$，即平均比特数。适用条件：$p_i>0$，序列长度 $N\ge1$。
+
+**计算.** 四个 token 的条件概率为 $0.4$、$0.2$、$0.1$、$0.05$。
+
+$$
+\frac1N\sum_i\ln\frac{1}{p_i}=\frac{0.9163+1.6094+2.3026+2.9957}{4}=\frac{7.8240}{4}=1.9560,
+$$
+
+$$
+\mathrm{PPL}=e^{1.9560}\approx7.07.
+$$
+
+直接用几何平均核对：$\big(1/(0.4\cdot0.2\cdot0.1\cdot0.05)\big)^{1/4}=(1/0.0004)^{0.25}=2500^{0.25}\approx7.07$。
+
+**例题.** 序列长 $10$，其中 $8$ 个 token 的条件概率为 $0.5$，$2$ 个为 $0.05$。求 $\mathrm{PPL}$ 与平均每 token 比特数。
+
+解：平均负对数概率
+
+$$
+\frac1N\sum_i\ln\frac1{p_i}=\frac{8\ln2+2\ln20}{10}=\frac{8\cdot0.6931+2\cdot2.9957}{10}=\frac{5.5448+5.9914}{10}=1.1536.
+$$
+
+$$
+\mathrm{PPL}=e^{1.1536}\approx3.17,\qquad \log_2\mathrm{PPL}=\frac{1.1536}{\ln2}\approx1.664\ \text{bit/token}.
+$$
+
+检验：几何平均为 $\big(0.5^{-8}\cdot0.05^{-2}\big)^{1/10}=(256\cdot400)^{0.1}=102400^{0.1}\approx3.17$，与指数结果一致；$3.17<V$（若词表大于 $3$），且大于 $1$。
+
+**习题.**
+
+- D1 某模型每 token 概率恒为 $0.5$，序列长 $N=4$，求 $\mathrm{PPL}$。
+- D1 词表 $V=50$，模型输出均匀分布，求 $\mathrm{PPL}$。
+- D2 三个 token 概率为 $0.8$、$0.4$、$0.2$，求 $\mathrm{PPL}$。
+- D2 $\mathrm{PPL}=20$，求平均每 token 比特数。
+- D3 说明为什么不同分词器下的 $\mathrm{PPL}$ 不能直接比较。
+- D2 测试集共 $100$ 个 token，模型给出的平均负对数概率为 $3.0$ nat/token，求 $\mathrm{PPL}$ 与每 token 比特数。
+
+**习题答案.**
+
+1. $\mathrm{PPL}=\exp(-4\ln0.5/4)=1/0.5=2$。检验：每个 token 的负对数概率为 $\ln2$，平均后取指数为 $2$。
+2. $\mathrm{PPL}=V=50$。检验：均匀分布的交叉熵为 $\log V$，取指数复原 $V$。
+3. 平均负对数概率 $(0.2231+0.9163+1.6094)/3=2.7488/3=0.9163$，$\mathrm{PPL}=e^{0.9163}\approx2.50$。检验：几何平均 $(1/(0.8\cdot0.4\cdot0.2))^{1/3}=(1/0.064)^{1/3}\approx2.50$。
+4. $\log_2 20\approx4.32$ 比特。检验：$2^{4.32}\approx20$。
+5. 分词器改变 token 的粒度，同一文本被切成的 token 数与每个 token 的预测难度都改变；词表大小不同的模型即使预测能力相同，$\mathrm{PPL}$ 也不同。比较时需要固定分词器、测试集与是否包含特殊 token。检验：均匀模型在词表 $V$ 下的 $\mathrm{PPL}$ 等于 $V$，词表越大 $\mathrm{PPL}$ 越大。
+6. $\mathrm{PPL}=e^{3}=20.09$；每 token 比特数为 $3/\ln2=4.328$。检验：$2^{4.328}=20.08$，与 $e^{3}=20.09$ 一致，差异来自取整。
+
+引用资料：
+
+- Deep Learning Book 第 3 章（B02）：https://www.deeplearningbook.org/contents/prob.html 。用途：给出交叉熵与困惑度的关系，以及序列模型的对数似然分解。
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：给出 reduction='sum' 与 'mean' 的语义，用于把逐 token 损失换算为平均负对数概率。
+- Speech and Language Processing（B17）：https://web.stanford.edu/~jurafsky/slp3/ 。用途：第 3 章给出困惑度的定义、与交叉熵的换算以及词表归一化对数值的影响。
+
+### 4.3 温度与采样
+
+**定义.** 温度缩放（temperature scaling）在 softmax 中引入温度参数 $T>0$：
+
+$$
+q_k(T)=\frac{\exp(z_k/T)}{\sum_j\exp(z_j/T)}.
+$$
+
+按 $q(T)$ 抽样称为温度采样；$T=1$ 为原始分布，$T<1$ 使分布更尖锐，$T>1$ 使分布更平坦。
+
+**性质.**
+
+1. $T\to0^{+}$ 时 $q$ 收敛到最大值 logits 上的均匀分布；最大值唯一时收敛到 one-hot 的贪心分布。
+2. $T\to\infty$ 时 $q$ 收敛到 $\mathcal U(1/K,\dots,1/K)$。
+3. 温度不改变 logits 的排序，任何 $T>0$ 下概率大小顺序与 logits 相同。
+4. 熵随 $T$ 单调不减，$\dfrac{dH}{dT}\ge0$；$T<1$ 降低熵，$T>1$ 提高熵。
+5. 采样与贪心的差别在 $T$ 上连续：$T$ 很小时采样近似贪心，$T$ 很大时近似从词表均匀抽取。
+
+**公式.** $T\to0$ 极限的证明。设 $m=\max_j z_j$，$\mathcal A=\{j:z_j=m\}$。把分子分母同除以 $e^{m/T}$：
+
+$$
+q_k(T)=\frac{e^{(z_k-m)/T}}{\sum_j e^{(z_j-m)/T}}.
+$$
+
+对 $k\notin\mathcal A$，$z_k-m<0$，指数在 $T\to0$ 时趋于 $0$；对 $k\in\mathcal A$，指数恒为 $1$。故分母趋于 $|\mathcal A|$，$q_k\to1/|\mathcal A|$（$k\in\mathcal A$），其余为 $0$。$|\mathcal A|=1$ 时即为 one-hot。
+
+熵的单调性。令 $\beta=1/T$，$Z(\beta)=\sum_j e^{\beta z_j}$，则 $q_j=e^{\beta z_j}/Z$，$H=\ln Z-\beta E_q[z]$。对 $\beta$ 求导：
+
+$$
+\frac{dH}{d\beta}=\frac{1}{Z}\frac{dZ}{d\beta}-E_q[z]-\beta\frac{dE_q[z]}{d\beta}.
+$$
+
+第一项为 $\sum_j q_jz_j=E_q[z]$，与第二项抵消；第三项中 $\dfrac{dE_q[z]}{d\beta}=\operatorname{Var}_q(z)$，故
+
+$$
+\frac{dH}{d\beta}=-\beta\operatorname{Var}_q(z)\le0.
+$$
+
+由链式法则 $\dfrac{dH}{dT}=\dfrac{dH}{d\beta}\cdot\left(-\dfrac{1}{T^2}\right)=\dfrac{\operatorname{Var}_q(z)}{T^2}\ge0$。
+
+**计算.** $\mathbf z=(2,1,0)$，$T=2$。缩放后 logits 为 $(1,0.5,0)$，
+
+$$
+e^1=2.7183,\quad e^{0.5}=1.6487,\quad e^0=1,\quad S=5.3670,
+$$
+
+$$
+\mathbf q=(0.5064,\ 0.3072,\ 0.1864),\qquad H=-(0.5064\ln0.5064+0.3072\ln0.3072+0.1864\ln0.1864)=1.0201.
+$$
+
+**例题.** 对 $\mathbf z=(2,1,0)$ 分别取 $T=0.5$、$1$、$2$，计算分布与熵，验证熵随温度单调增加。
+
+解：$T=0.5$ 时缩放后 logits 为 $(4,2,0)$，
+
+$$
+e^4=54.598,\quad e^2=7.389,\quad e^0=1,\quad S=62.987,
+$$
+
+$$
+\mathbf q=(0.8668,\ 0.1173,\ 0.0159),\qquad H=0.4412.
+$$
+
+$T=1$ 时 $\mathbf q=(0.6652,0.2447,0.0900)$，$H=0.6323$。$T=2$ 时由上文 $H=1.0201$。
+
+三个熵值 $0.4412<0.6323<1.0201$，随温度升高而增加。
+
+检验：$T=0.5$ 时最大概率 $0.8668$ 接近 $1$，$T=2$ 时最大概率 $0.5064$ 接近均匀分布值 $1/3$；三组概率之和均为 $1$；熵的上界 $\ln3=1.0986$ 未被超过。
+
+**习题.**
+
+- D1 $\mathbf z=(1,1)$，$T=2$，求 softmax。
+- D1 $\mathbf z=(2,1,0)$，$T=1$，求熵。
+- D2 $\mathbf z=(1,0,-1)$，$T=0.5$，求分布与熵。
+- D2 证明温度缩放保持 logits 的排序。
+- D3 证明 $T\to\infty$ 时分布趋于均匀，并说明需要什么条件。
+
+**习题答案.**
+
+1. 缩放后 logits 为 $(0.5,0.5)$，$q=(0.5,0.5)$。检验：两个 logits 相等时 softmax 与温度无关。
+2. $q=(0.6652,0.2447,0.0900)$，$H=0.6323$ 奈特。检验：$0<H<\ln3$。
+3. 缩放后 $(2,0,-2)$，$e^2=7.389$、$e^0=1$、$e^{-2}=0.1353$，$S=8.5243$，$q=(0.8668,0.1173,0.0159)$，$H=0.4412$。检验：与 4.3 节 $T=0.5$ 的例子同构，概率之和为 $1$。
+4. 对任意 $T>0$，$q_k/q_j=e^{(z_k-z_j)/T}$，符号与 $z_k-z_j$ 相同，故大小顺序不变。检验：$T$ 只改变比值的大小程度，不改变方向。
+5. $q_k=\dfrac{e^{z_k/T}}{\sum_j e^{z_j/T}}=\dfrac{1}{\sum_j e^{(z_j-z_k)/T}}$。$T\to\infty$ 时每个指数项趋于 $1$，分母趋于 $K$，$q_k\to1/K$。条件为 $K$ 有限、logits 有限。检验：$K=3$ 时极限为 $1/3$，与 $T=2$ 的 $0.5064$ 相比更接近均匀。
+
+引用资料：
+
+- Attention Is All You Need（P04）：https://arxiv.org/abs/1706.03762 。用途：给出 softmax 缩放因子的位置，温度缩放与注意力中的 $1/\sqrt{d_k}$ 都属于对 logits 的尺度调整。
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：给出手工计算 softmax 概率后与损失比较的接口语义。
+
+### 4.4 标签平滑与 KL 正则
+
+**定义.** 标签平滑（label smoothing）把 one-hot 目标 $p$ 替换为
+
+$$
+p^{\epsilon}=(1-\epsilon)p+\epsilon u,\qquad u_k=\frac1K,
+$$
+
+其中 $\epsilon\in[0,1]$。损失为 $L_{\epsilon}=-\sum_k p^{\epsilon}_k\log q_k$。
+
+KL 正则（KL regularization）在交叉熵上加入参考分布 $r$ 的惩罚：
+
+$$
+L=-\sum_k p_k\log q_k+\lambda\sum_k r_k\log\frac{r_k}{q_k}.
+$$
+
+**性质.**
+
+1. 分解：$L_{\epsilon}=(1-\epsilon)H(p,q)+\epsilon H(u,q)$。
+2. $H(u,q)=\log K+D(u\|q)$，均匀分布对应的交叉熵等于 $\log K$ 加上与 $q$ 的 KL。
+3. 梯度：$\nabla_{\mathbf z}L_{\epsilon}=\mathbf q-\mathbf p^{\epsilon}$。
+4. $L_{\epsilon}$ 在 $q=p^{\epsilon}$ 处取最小，标签平滑后的最优点不再是 one-hot。
+5. KL 正则的最优点为 $q=\dfrac{p+\lambda r}{1+\lambda}$，在 $p$ 与 $r$ 之间做凸组合。
+
+**公式.** 分解与梯度的推导。由 $p^{\epsilon}$ 的定义，
+
+$$
+L_{\epsilon}=-(1-\epsilon)\sum_k p_k\log q_k-\epsilon\sum_k u_k\log q_k=(1-\epsilon)H(p,q)+\epsilon H(u,q).
+$$
+
+梯度由 4.1 节的 $\nabla_{\mathbf z}H(p,q)=\mathbf q-\mathbf p$ 与线性组合得到：
+
+$$
+\nabla_{\mathbf z}L_{\epsilon}=(1-\epsilon)(\mathbf q-\mathbf p)+\epsilon(\mathbf q-\mathbf u)=\mathbf q-\big[(1-\epsilon)\mathbf p+\epsilon\mathbf u\big]=\mathbf q-\mathbf p^{\epsilon}.
+$$
+
+KL 正则的推导：$\sum_k r_k\log(r_k/q_k)$ 对 $z_j$ 的导数为 $-r_j+q_j\sum_k r_k=q_j-r_j$，故
+
+$$
+\nabla_{\mathbf z}L=(\mathbf q-\mathbf p)+\lambda(\mathbf q-\mathbf r)=(1+\lambda)\mathbf q-\mathbf p-\lambda\mathbf r.
+$$
+
+令梯度为零得 $\mathbf q=\dfrac{\mathbf p+\lambda\mathbf r}{1+\lambda}$。适用条件：$\epsilon\in[0,1]$、$\lambda\ge0$、分布归一。
+
+**计算.** $K=3$，$\epsilon=0.1$，目标类 $0$，模型输出 $\mathbf q=(0.7,0.2,0.1)$。
+
+$$
+H(p,q)=-\ln0.7=0.3567,\qquad H(u,q)=-\frac{\ln0.7+\ln0.2+\ln0.1}{3}=\frac{0.3567+1.6094+2.3026}{3}=1.4229,
+$$
+
+$$
+L_{\epsilon}=0.9\cdot0.3567+0.1\cdot1.4229=0.3210+0.1423=0.4633.
+$$
+
+**例题.** 在上一组数据上求标签平滑损失的梯度，并与未平滑损失的梯度比较。
+
+解：平滑目标为 $\mathbf p^{\epsilon}=(0.9\cdot1+0.1/3,\ 0.1/3,\ 0.1/3)=(0.9333,\ 0.0333,\ 0.0333)$。
+
+$$
+\nabla L_{\epsilon}=\mathbf q-\mathbf p^{\epsilon}=(0.7-0.9333,\ 0.2-0.0333,\ 0.1-0.0333)=(-0.2333,\ 0.1667,\ 0.0667).
+$$
+
+未平滑梯度为 $\mathbf q-\mathbf p=(0.7-1,\ 0.2,\ 0.1)=(-0.3000,\ 0.2000,\ 0.1000)$。
+
+检验：两组梯度之和都为零；平滑后目标类梯度绝对值从 $0.3000$ 降到 $0.2333$，非目标类梯度从 $0.2000$ 与 $0.1000$ 降到 $0.1667$ 与 $0.0667$，更新幅度整体减小；平滑目标的三个分量之和为 $0.9333+0.0333+0.0333=1$。
+
+**习题.**
+
+- D1 $K=2$、$\epsilon=0.1$、$\mathbf p=(1,0)$，写出平滑目标。
+- D1 $\mathbf q=(0.6,0.4)$、目标类 $0$，求未平滑交叉熵。
+- D2 $K=2$、$\epsilon=0.2$、$\mathbf q=(0.6,0.4)$，求平滑损失。
+- D2 $\mathbf p=(1,0)$、$\mathbf r=(0.5,0.5)$、$\lambda=1$，求使 KL 正则损失最小的 $\mathbf q$。
+- D3 证明标签平滑损失在 $\mathbf q=\mathbf p^{\epsilon}$ 处取最小。
+- D2 $K=3$、$\epsilon=0.1$、$\mathbf q=(0.7,0.2,0.1)$，目标类为 $0$，求平滑损失并与未平滑交叉熵比较。
+
+**习题答案.**
+
+1. $\mathbf p^{\epsilon}=(0.95,0.05)$。检验：分量之和为 $1$。
+2. $H(p,q)=-\ln0.6=0.5108$。检验：$0.6$ 越接近 $1$，损失越小。
+3. $\mathbf p^{\epsilon}=(0.9,0.1)$，$H(p,q)=0.5108$，$H(u,q)=-(\ln0.6+\ln0.4)/2=(0.5108+0.9163)/2=0.7136$，$L=0.8\cdot0.5108+0.2\cdot0.7136=0.4086+0.1427=0.5513$。检验：大于未平滑损失 $0.5108$，平滑项抬高了下界。
+4. $\mathbf q=(\mathbf p+\lambda\mathbf r)/(1+\lambda)=(1,0)+(0.5,0.5)$ 除以 $2$，得 $(0.75,0.25)$。检验：与 $\mathbf r$ 的 KL 为 $0.75\ln1.5+0.25\ln0.5=0.3041-0.1733=0.1308$，有限；$q$ 位于 $p$ 与 $r$ 之间。
+5. 对 $q$ 的交叉熵在 $q=p^{\epsilon}$ 处取最小，因为 $H(p^{\epsilon},q)=H(p^{\epsilon})+D(p^{\epsilon}\|q)$，而 $D\ge0$ 且等号在 $q=p^{\epsilon}$ 成立。梯度形式 $\mathbf q-\mathbf p^{\epsilon}$ 在该点为零，与一阶条件一致。检验：取 $\mathbf q=\mathbf p^{\epsilon}$ 时损失等于 $H(p^{\epsilon})$，小于其他 $q$ 的交叉熵。
+6. $\mathbf p^{\epsilon}=(0.9+0.1/3,\ 0.1/3,\ 0.1/3)=(0.9333,0.0333,0.0333)$。$L=-[0.9333\ln0.7+0.0333\ln0.2+0.0333\ln0.1]=0.3329+0.0536+0.0768=0.4633$；未平滑损失 $-\ln0.7=0.3567$。检验：$0.4633>0.3567$，非目标类的概率下界被抬高，损失随 $\epsilon$ 增大而增大。
+
+引用资料：
+
+- Elements of Information Theory（B04）：http://elementsofinformationtheory.com/ 。用途：给出 KL 散度的分解与非负性，标签平滑损失的最优性依赖该分解。
+- PyTorch CrossEntropyLoss（D81）：https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html 。用途：给出框架中 label_smoothing 参数的语义，与本文的 $\epsilon$ 定义对应。
+
+## 学完应能完成的推导与分析
+
+1. 由一张联合分布表推导边缘分布、条件分布、联合熵、条件熵与互信息，并用链式法则核对数值。
+2. 写出 $H(p,q)=H(p)+D(p\|q)$ 的完整证明，并用 $\ln t\le t-1$ 与 Jensen 不等式证明 KL 散度非负。
+3. 推导正态分布的极大似然估计，说明 $\hat\sigma^2$ 的有偏性来源与 $n-1$ 修正的期望计算。
+4. 推导 softmax 加交叉熵对 logits 的梯度 $\mathbf q-\mathbf p$，并写出 softmax 的雅可比矩阵。
+5. 由平均对数概率计算困惑度，完成困惑度与平均每 token 比特数的换算，说明词表大小对数值的影响。
+6. 计算给定温度下的 softmax 分布与熵，并用 $\dfrac{dH}{dT}=\dfrac{\operatorname{Var}_q(z)}{T^2}$ 说明温度对熵的单调作用。
+
+## 术语表
+
+| 中文 | 英文 | 含义 |
+| --- | --- | --- |
+| 随机变量 | random variable | 样本空间到实数的可测映射 |
+| 分布函数 | cumulative distribution function | $F(x)=P(X\le x)$ |
+| 概率质量函数 | probability mass function | 离散分布在各取值上的概率 |
+| 概率密度函数 | probability density function | 连续分布积分得到概率的函数 |
+| 期望 | expectation | 一阶矩 |
+| 方差 | variance | 二阶中心矩 |
+| 协方差 | covariance | 两变量中心化乘积的期望 |
+| 相关系数 | correlation coefficient | 协方差除以标准差之积 |
+| 协方差矩阵 | covariance matrix | 各分量两两协方差构成的矩阵 |
+| 条件概率 | conditional probability | 给定事件后另一事件的概率 |
+| 全概率公式 | law of total probability | 按划分展开边缘概率 |
+| 贝叶斯公式 | Bayes' theorem | 由先验与似然得到后验 |
+| 独立 | independence | 联合分布等于边缘分布之积 |
+| 不相关 | uncorrelated | 协方差为零 |
+| 条件独立 | conditional independence | 给定某变量后联合条件分布可分解 |
+| 似然函数 | likelihood | 参数给定下样本的联合概率 |
+| 对数似然 | log-likelihood | 似然的对数，乘积转求和 |
+| 得分方程 | score equation | 对数似然梯度为零的方程 |
+| 极大似然估计 | maximum likelihood estimation | 最大化似然的参数 |
+| 最大后验估计 | maximum a posteriori | 最大化后验密度的参数 |
+| 先验 | prior | 观测前对参数的分布假设 |
+| 后验 | posterior | 观测后参数的分布 |
+| 偏差 | bias | 估计量期望与真值之差 |
+| 方差（估计量） | variance of estimator | 估计量在重复抽样下的波动 |
+| 不可约误差 | irreducible error | 数据噪声带来的误差下界 |
+| 弱大数定律 | weak law of large numbers | 样本均值依概率收敛到期望 |
+| 中心极限定理 | central limit theorem | 标准化样本均值趋于正态 |
+| 标准误 | standard error | 统计量的标准差 |
+| 置信区间 | confidence interval | 重复抽样下覆盖真值的随机区间 |
+| 假设检验 | hypothesis testing | 由样本判断原假设是否成立 |
+| $p$ 值 | p-value | 原假设下观测到更极端结果的概率 |
+| 功效 | power | 正确拒绝错误原假设的概率 |
+| 熵 | entropy | 不确定度的度量 |
+| 联合熵 | joint entropy | 联合分布的不确定度 |
+| 条件熵 | conditional entropy | 已知一变量后另一变量的剩余不确定度 |
+| 交叉熵 | cross entropy | 用 $q$ 编码 $p$ 的平均代价 |
+| KL 散度 | Kullback-Leibler divergence | 两分布差异的非对称度量 |
+| 互信息 | mutual information | 两变量共享的信息量 |
+| 数据处理不等式 | data processing inequality | 处理后互信息不增 |
+| 对数和不等式 | log-sum inequality | KL 非负的逐项形式 |
+| softmax | softmax | logits 到概率的指数归一化映射 |
+| logits | logits | softmax 的输入向量 |
+| 困惑度 | perplexity | 平均负对数概率的指数 |
+| 温度 | temperature | softmax 的尺度参数 |
+| 标签平滑 | label smoothing | 硬标签与均匀分布的混合 |
+| KL 正则 | KL regularization | 对参考分布的 KL 惩罚项 |
+
+## 参考文献
+
+| 编号 | 名称 | 链接 | 在本文中的作用 |
+| --- | --- | --- | --- |
+| B02 | Deep Learning Book: 概率 | https://www.deeplearningbook.org/contents/prob.html | 随机变量、条件概率、期望、熵与互信息的记号约定 |
+| B04 | Elements of Information Theory | http://elementsofinformationtheory.com/ | 熵、KL、互信息、数据处理不等式与对数和不等式的完整证明 |
+| D35 | SciPy stats | https://docs.scipy.org/doc/scipy/reference/stats.html | 分布函数、分位数、检验与协方差计算的接口语义 |
+| D81 | PyTorch CrossEntropyLoss | https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html | 交叉熵损失的输入格式、归约方式与 label_smoothing 参数 |
+| P04 | Attention Is All You Need | https://arxiv.org/abs/1706.03762 | softmax 在注意力中的用法与缩放因子 |

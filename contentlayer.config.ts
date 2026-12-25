@@ -3,11 +3,17 @@ import { defineDocumentType, makeSource } from 'contentlayer/source-files'
 import readingTime from 'reading-time'
 // @ts-ignore
 import rehypeHighlight from 'rehype-highlight'
+import { common } from 'lowlight'
+import x86asm from 'highlight.js/lib/languages/x86asm'
+// @ts-ignore
+import rehypeKatex from 'rehype-katex'
 // @ts-ignore
 import rehypeSlug from 'rehype-slug'
 // @ts-ignore
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
 import remarkGfm from 'remark-gfm'
+// @ts-ignore
+import remarkMath from 'remark-math'
 
 const countWords = (raw: string) => {
   const cleaned = raw
@@ -56,11 +62,12 @@ export default makeSource({
   documentTypes: [Post],
   // @ts-ignore
   mdx: {
-    remarkPlugins: [remarkGfm],
+    remarkPlugins: [remarkGfm, remarkMath],
     rehypePlugins: [
       rehypeSlug,
       [rehypeAutolinkHeadings, { behavior: 'wrap' }],
-      rehypeHighlight,
+      [rehypeKatex, { strict: 'ignore' }],
+      [rehypeHighlight, { languages: { ...common, x86asm }, aliases: { x86asm: ['asm'] } }],
     ],
   },
 })

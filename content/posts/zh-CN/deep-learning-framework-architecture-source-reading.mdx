@@ -1,0 +1,1200 @@
+---
+title: "深度学习框架架构与源码阅读"
+date: "2026-12-03"
+summary: "18｜深度学习框架｜分层架构、张量实现、执行器与源码阅读路径"
+tags: ["AI Infra","AI Infra 系列","深度学习框架","框架架构"]
+locale: "zh-CN"
+---
+| 项目 | 内容 |
+| --- | --- |
+| 文档编号 | 18 |
+| 文档标题 | 深度学习框架架构与源码阅读 |
+| 所属阶段 | 四 深度学习框架内部 |
+| 所属模块 | 框架架构 |
+| 前置文档 | 15、16、17、11 |
+| 学习强度 | B |
+
+习题按难度分为三级，标记与判定依据如下。每节末尾列出该节使用的资料链接与具体作用。
+
+| 标记 | 判定依据 |
+| --- | --- |
+| D1 | 直接代入给定定义或公式，计算步骤在 4 步以内 |
+| D2 | 需要组合两个知识点，或完成一次构造、化简，计算步骤在 5 至 8 步 |
+| D3 | 需要自行选择方法，或给出一般性证明、反例，步骤数不设上限 |
+
+## 第 1 章 框架分层结构
+
+### 1.1 分层与职责
+
+**定义.** 深度学习框架（deep learning framework）的分层结构指从用户接口到设备内核之间按职责划分的若干层。前端 API 层包含 `torch.nn`、`torch.nn.functional` 与 `torch.Tensor` 的方法，负责参数组织、模块组合与调用语义。绑定层（binding layer）由 `torch/csrc/` 下的 CPython 扩展实现，负责 Python 对象与 C++ 对象的转换、参数解析与 GIL 管理。C++ 核心层包含 `c10` 与 `ATen`：`c10` 持有张量元数据、存储、流与设备抽象，`ATen` 持有算子模式与分发器，注册表位于 `aten/src/ATen/core/dispatch/`。算子实现层位于 `aten/src/ATen/native/`，按设备分为 CPU 与 CUDA 子目录。内核与后端层包含自写 CUDA 内核与 cuBLAS、cuDNN、CUTLASS 等库调用。通信与设备管理层包含 `torch/csrc/distributed/c10d/ProcessGroupNCCL.cpp` 与 `c10/cuda/CUDAStream.cpp`。
+
+**性质.**
+
+1. 依赖方向单向：`aten` 依赖 `c10`，`c10` 不依赖 `aten`，`torch/csrc` 依赖两者。目录的 include 关系可作为分层判据。
+2. 每层只向上暴露稳定接口。Python 侧看到的 `torch.Tensor` 包装 `at::Tensor`，其内部指针指向 `c10::TensorImpl`。
+3. 跨层调用有固定主机成本。Python 调用、参数解析、分发与内核提交各占一段，设备执行与主机提交可重叠。
+4. 层的边界决定可替换粒度。替换内核实现不改前端，替换调度策略不改内核。
+5. 分层不消除耦合。算子模式（schema）同时约束前端签名与内核参数，修改模式需全链路同步。
+6. 设备管理层独立于算子层。流与事件对所有算子生效，算子实现不需要自带同步。
+
+**公式.** 设单次算子调用的主机路径由四段组成，主机时间为
+
+$$
+T_{\text{host}}=t_{\text{py}}+t_{\text{bind}}+t_{\text{dispatch}}+t_{\text{launch}},
+$$
+
+单位为 µs。异步提交下设备时间 $T_{\text{dev}}$ 与主机时间并行推进，墙钟时间满足
+
+$$
+T_{\text{wall}}\ge\max\Big(\sum T_{\text{host}},\sum T_{\text{dev}}\Big).
+$$
+
+推导：主机按顺序提交每个算子，累计消耗 $\sum T_{\text{host}}$；设备按流顺序执行，累计消耗 $\sum T_{\text{dev}}$；两者在时间轴上重叠，墙钟不可能短于任一分量。
+
+**计算.** $t_{\text{py}}=1.2$、$t_{\text{bind}}=0.8$、$t_{\text{dispatch}}=1.5$、$t_{\text{launch}}=4.0$，$T_{\text{host}}=7.5$ µs。
+
+**例题.** 一个模型含 1800 个算子，平均设备执行 6 µs，主机路径 7.5 µs，求纯设备时间、墙钟下界与主机占比。若融合把算子数降到 300、每算子设备时间升到 12 µs，主机路径不变，再求同一组量。
+
+解：
+
+1. 设备时间 $1800\times6=10800$ µs $=10.8$ ms。
+2. 主机时间 $1800\times7.5=13500$ µs $=13.5$ ms。
+3. 墙钟下界 $\max(10.8,13.5)=13.5$ ms，主机占比 $7.5/13.5=55.6\%$。
+4. 融合后设备时间 $300\times12=3600$ µs $=3.6$ ms。
+5. 融合后主机时间 $300\times7.5=2250$ µs $=2.25$ ms。
+6. 墙钟下界 $\max(3.6,2.25)=3.6$ ms，主机占比 $2.25/3.6=62.5\%$，但主机量已低于设备量，限制项转为设备。
+
+检验：两组的总元素数相同，设备时间由 10.8 ms 降到 3.6 ms 来自遍历次数减少；主机时间比 $300/1800=1/6$，$13.5/6=2.25$ ms，与第 5 步一致。
+
+**习题.**
+
+- D1 给定 $t_{\text{py}}=1.0$、$t_{\text{bind}}=0.5$、$t_{\text{dispatch}}=1.5$、$t_{\text{launch}}=5.0$，求 $T_{\text{host}}$。
+- D1 上述取值下 500 个算子的主机总时间。
+- D2 设备每算子 4 µs、主机每算子 8 µs、算子 1000 个，求墙钟下界与受限层。
+- D2 说明算子注册表与 CUDA 内核分别位于哪一层。
+- D3 给定算子数与主机路径，写出主机与设备相等时的每算子设备时间。
+
+**习题答案.**
+
+1. $8.0$ µs。检验：$1+0.5+1.5+5$。
+2. $500\times8=4000$ µs $=4$ ms。检验：单次乘以数量。
+3. $\max(4,8)=8$ ms，主机受限。检验：$1000\times8>1000\times4$。
+4. 注册表在 C++ 核心层 `aten/src/ATen/core/dispatch/`，CUDA 内核在算子实现层 `aten/src/ATen/native/cuda/` 与后端层。检验：目录归属。
+5. $t_{\text{dev}}=T_{\text{host}}=8$ µs。检验：令 $\sum T_{\text{host}}=\sum T_{\text{dev}}$，算子数相消。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出前端、调度器、自动微分与存储层的分层说明。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `aten/src/ATen/core/` 与 `aten/src/ATen/native/` 的目录职责。
+
+### 1.2 张量对象与元数据
+
+**定义.** 张量（tensor）由元数据（metadata）与存储（storage）两部分组成。元数据包含尺寸（size）、步长（stride）、数据类型（dtype）、设备（device）、布局（layout）、存储偏移（storage offset）与是否需要梯度（requires_grad）。存储是一段连续内存，由 `c10::StorageImpl` 持有数据指针、字节数与分配器。C++ 侧的 `at::Tensor` 持有 `c10::intrusive_ptr<c10::TensorImpl>`，Python 侧的 `torch.Tensor` 包装同一指针，因此两侧观察到的元数据一致。
+
+**性质.**
+
+1. 多个张量可共享同一存储。视图（view）只改元数据，不复制数据。
+2. 张量逻辑字节等于元素数乘每元素字节，与步长无关；占用字节由底层存储决定。
+3. 存储偏移以元素为单位，首元素的字节地址为存储起始地址加偏移乘元素字节。
+4. 元数据变换（`view`、`transpose`、`slice`、`expand`）不分配存储；`clone` 与 `contiguous` 才分配新存储。
+5. 引用计数归零时存储归还缓存分配器，元数据随 `TensorImpl` 析构释放。
+6. 设备与 dtype 属于元数据，同一存储不能被两个设备共享。
+
+**公式.** 设有 $n$ 维张量，尺寸 $d_k$、步长 $s_k$、存储偏移 $o_0$，元素 $(i_0,\dots,i_{n-1})$ 的线性下标与字节地址为
+
+$$
+o=o_0+\sum_{k=0}^{n-1}i_k s_k,\qquad a=a_{\text{base}}+o\,b,
+$$
+
+其中 $b$ 为每元素字节。存储跨度定义为覆盖全部元素所需的元素数：
+
+$$
+N_{\text{span}}=1+\sum_{k=0}^{n-1}(d_k-1)s_k.
+$$
+
+**计算.** 形状 $(3,4)$、步长 $(4,1)$、偏移 0，元素 $(1,2)$ 的下标为 $1\cdot4+2\cdot1=6$；跨度为 $1+2\cdot4+3\cdot1=12$，等于 $3\times4$。转置后形状 $(4,3)$、步长 $(1,4)$，元素 $(2,1)$ 的下标为 $2\cdot1+1\cdot4=6$，跨度仍为 12。
+
+**例题.** 一个 FP16 张量形状 $(8,1024,4096)$，取切片 `x[:, ::2, :]`，求原存储字节、视图逻辑字节、视图跨度，并判断视图是否连续。
+
+解：
+
+1. 元素数 $8\times1024\times4096=3.355\times10^{7}$。
+2. 每元素 2 B，原存储 $3.355\times10^{7}\times2=6.71\times10^{7}$ B $=64$ MiB。
+3. 视图形状 $(8,512,4096)$，元素数 $1.678\times10^{7}$，逻辑字节 $3.355\times10^{7}$ B $=32$ MiB。
+4. 视图步长 $(4194304,\,8192,\,1)$，第二维步长 8192 大于该维长度 4096，存在间隔。
+5. 跨度 $1+7\cdot4194304+511\cdot8192+4095\cdot1=3.355\times10^{7}$，等于原元素数。
+6. 视图与原张量共享存储，占用仍 64 MiB；视图不连续，后续内核按步长索引，或先 `contiguous` 复制 32 MiB。
+
+检验：视图逻辑字节为原张量的一半，$32/64=1/2$ 与第二维长度减半一致；跨度算出等于原元素数，说明切片未越过存储尾部。
+
+**习题.**
+
+- D1 形状 $(2,3)$、步长 $(3,1)$，求元素 $(1,0)$ 的线性下标。
+- D1 上述张量的逻辑字节（FP32）。
+- D2 形状 $(4,5)$、步长 $(5,1)$ 转置后的形状、步长与跨度。
+- D2 说明视图与原张量共享存储时 `clone` 的字节开销。
+- D3 给定尺寸与步长，写出判断连续布局的条件。
+
+**习题答案.**
+
+1. $1\cdot3+0\cdot1=3$。检验：按行优先第二行首元素。
+2. $6\times4=24$ B。检验：$2\times3\times4$。
+3. 形状 $(5,4)$、步长 $(1,5)$，跨度 $1+4\cdot1+3\cdot5=20$。检验：等于原元素数 $4\times5$。
+4. 复制全部逻辑元素，字节等于元素数乘每元素字节。检验：新存储与旧存储无共享。
+5. 对 $k<n-1$ 有 $s_k=d_{k+1}s_{k+1}$，且 $s_{n-1}=1$，偏移为 0。检验：代入跨度式得 $N_{\text{span}}=\prod d_k$。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出张量元数据与存储分离的设计。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `c10/core/TensorImpl.h` 与 `c10/core/StorageImpl.h` 的字段定义。
+
+### 1.3 存储与步长语义
+
+**定义.** 连续布局（contiguous layout）指步长由尺寸从最内维向外累积得到的布局：最内维步长为 1，第 $k$ 维步长等于第 $k+1$ 维尺寸与步长之积，存储偏移为 0。内存格式（memory format）描述通道维在存储中的位置，`torch.contiguous_format` 对应 NCHW，`torch.channels_last` 对应 NHWC。非连续张量携带显式步长，索引到地址的映射由 1.2 的公式给出。
+
+**性质.**
+
+1. 连续性判据只依赖尺寸、步长与偏移，与数据内容无关。
+2. 连续张量的存储跨度等于元素数；非连续张量的跨度大于元素数。
+3. 同一逻辑张量在 NCHW 与 NHWC 下的线性下标不同，元素顺序随之改变。
+4. 连续性决定内核路径。连续张量可按线性下标合并访存，非连续张量按步长索引，或先复制为连续。
+5. `view` 要求新旧形状与步长兼容，不兼容时报错；`reshape` 在不兼容时复制。
+6. 转置只交换两个步长，存储不变，结果非连续。
+
+**公式.** 连续条件为
+
+$$
+\text{contiguous}\iff o_0=0\ \wedge\ s_{n-1}=1\ \wedge\ \forall k<n-1:\ s_k=d_{k+1}s_{k+1}.
+$$
+
+非连续张量转为连续的复制字节为 $N_{\text{copy}}=b\prod_{k}d_k$，其中 $b$ 为每元素字节。
+
+**计算.** 形状 $(2,3,4,5)$ 的 NCHW 步长为 $(60,20,5,1)$，NHWC 步长为 $(60,1,15,3)$。NHWC 下元素 $(1,2,3,4)$ 的地址为 $1\cdot60+2\cdot1+3\cdot15+4\cdot3=119$；跨度为 $1+1\cdot60+2\cdot1+3\cdot15+4\cdot3=120$。
+
+**例题.** 形状 $(2,3,4,5)$、步长 $(60,1,15,3)$ 的 FP16 张量，判断其在 NCHW 意义下与 NHWC 意义下是否连续，求两种判据下的存储跨度，并给出转为 NCHW 连续的复制字节。
+
+解：
+
+1. NCHW 判据要求 $s_3=1$，实际 $s_3=3$，不满足，非 NCHW 连续。
+2. 跨度 $N_{\text{span}}=1+1\cdot60+2\cdot1+3\cdot15+4\cdot3=120$。
+3. 元素数 $2\times3\times4\times5=120$，跨度等于元素数，存储无空洞。
+4. NHWC 判据按 $(N,H,W,C)$ 维序核对：$C$ 维步长 1，$W$ 维步长 3 等于 $C$ 维尺寸，$H$ 维步长 15 等于 $5\times3$，$N$ 维步长 60 等于 $4\times15$，满足累积规则。
+5. 该张量在 NHWC 格式下连续，在 NCHW 格式下非连续。
+6. 转为 NCHW 连续需重排元素，复制字节 $120\times2=240$ B。
+
+检验：跨度 120 与元素数 120 相等，说明存储被完全占用，连续性差异只来自维序；复制字节等于元素数乘 2 B。
+
+**习题.**
+
+- D1 形状 $(3,4)$、步长 $(4,1)$、偏移 0，判断是否连续。
+- D1 形状 $(4,3)$、步长 $(1,4)$、偏移 0，判断是否连续。
+- D2 形状 $(2,3,4)$ 在 NCHW 下的步长。
+- D2 上述张量转置第 1、2 维后的步长与跨度。
+- D3 给定形状与步长，写出转为连续布局的复制字节与必要条件。
+
+**习题答案.**
+
+1. 连续。检验：$s_1=1$、$s_0=4=3\times1$、偏移 0。
+2. 非连续。检验：$s_1=4\ne1$。
+3. $(12,4,1)$。检验：从内向外累积 $1$、$4$、$3\times4$。
+4. 步长 $(12,1,4)$，跨度 $1+1\cdot12+2\cdot1+3\cdot4=27$。检验：$27>24$，存在空洞。
+5. 字节 $b\prod d_k$，必要条件为存在显式步长或偏移使 $N_{\text{span}}>\prod d_k$。检验：跨度大于元素数才需复制。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出连续布局与步长语义。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `c10/core/MemoryFormat.h` 与 `TensorImpl::is_contiguous` 的实现。
+
+### 1.4 设备与流绑定
+
+**定义.** 设备（device）指张量所在的计算单元，取值为 CPU 或带序号的 CUDA 设备。流（stream）指设备上的顺序执行队列，同一流内的操作按入队顺序执行，不同流可并发。算子在该设备当前流（current stream）上入队，当前流由 `c10::cuda::getCurrentCUDAStream()` 返回。跨设备运算需显式 `to(device)` 或 `copy_`。事件（event）用于建立跨流依赖与计时。
+
+**性质.**
+
+1. 同流有序。入队顺序即执行顺序，前一个算子完成后后一个才能开始。
+2. 跨流并发。无依赖的流同时推进，依赖需事件等待或阻塞同步建立。
+3. 非阻塞拷贝要求源为固定内存。源为可分页内存时驱动在内部插入同步，`non_blocking` 失效。
+4. 跨设备拷贝在源流与目标流之间插入依赖，函数返回时不保证数据已到达。
+5. 默认流与其它流在传统模式下存在隐式同步，每线程默认流模式取消该语义。
+6. 设备绑定在张量创建时确定。算子执行前检查设备一致，不一致时抛错或触发显式拷贝。
+
+**公式.** 一次拷贝的时间为
+
+$$
+T_{\text{copy}}=\frac{S}{B_{\text{eff}}}+L,
+$$
+
+其中 $S$ 为字节数，$B_{\text{eff}}$ 为有效带宽，$L$ 为启动延迟。若两条流之间插入事件等待，墙钟时间满足
+
+$$
+T_{\text{wall}}\ge T_{A}+T_{B},
+$$
+
+其中 $T_A$ 为生产段，$T_B$ 为消费段，等待点消除重叠。
+
+**计算.** $S=67.1$ MB、$B_{\text{eff}}=22$ GB/s、$L=10$ µs，$T=67.1/22=3.05$ ms，加延迟为 3.05 ms（延迟占 0.3%）。
+
+**例题.** 一次前向含 3 次跨设备拷贝，每次 64 MiB，PCIe 有效带宽 22 GB/s，计算段合计 40 ms。求拷贝时间、占比，并比较源改为固定内存（有效带宽 25 GB/s）后的变化。
+
+解：
+
+1. 每次 $67.1/22=3.05$ ms，3 次共 9.15 ms。
+2. 总时间 $40+9.15=49.15$ ms，占比 $9.15/49.15=18.6\%$。
+3. 固定内存每次 $67.1/25=2.68$ ms，3 次共 8.05 ms。
+4. 总时间 $48.05$ ms，占比 $16.8\%$。
+5. 节省 $9.15-8.05=1.10$ ms，来自有效带宽从 22 升到 25 GB/s。
+6. 若拷贝与计算在两条流上重叠，可隐藏的时间上界为 $\min(40,9.15)=9.15$ ms。
+
+检验：$3.05\times3=9.15$，$67.1/25\times3=8.05$；占比的分母包含拷贝本身，$9.15/49.15$ 与 $9.15/(40+9.15)$ 一致。
+
+**习题.**
+
+- D1 $S=32$ MB、$B_{\text{eff}}=20$ GB/s、$L=8$ µs 的单次拷贝时间。
+- D1 上述拷贝 4 次的总时间。
+- D2 计算 30 ms、拷贝 6 ms，求占比与可隐藏时间的上界。
+- D2 说明 `non_blocking=True` 在源为可分页内存时失效的原因。
+- D3 给定两条流的依赖关系，写出墙钟下界与可重叠段。
+
+**习题答案.**
+
+1. $33.6/20=1.68$ ms，加 8 µs 为 1.69 ms。检验：32 MiB $=33.6$ MB（十进制）。
+2. $4\times1.69=6.76$ ms。检验：单次乘次数。
+3. 占比 $6/36=16.7\%$，可隐藏上界 $\min(30,6)=6$ ms。检验：分母含拷贝。
+4. 可分页内存的物理页可能被换出，驱动须先锁定页并同步，异步语义无法保证。检验：固定内存已锁定。
+5. 墙钟下界为生产段与消费段之和，可重叠段为无依赖的区间。检验：事件等待切断重叠。
+
+引用资料：
+
+- CUDA C++ Programming Guide（D38）：https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html 。用途：给出流、事件与异步拷贝的语义。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `c10/cuda/CUDAStream.cpp` 与 `aten/src/ATen/native/cuda/Copy.cu` 的实现位置。
+
+## 第 2 章 派发与调度路径
+
+### 2.1 从 Python 到 C++ 的绑定
+
+**定义.** 绑定层（binding layer）指把 Python 调用转换为 C++ 调用的代码。`torch/csrc/autograd/python_variable.cpp` 定义 Python 侧的张量类型 `THPVariable`，其成员持有 `at::Tensor`；`torch/csrc/utils/python_arg_parser.cpp` 实现参数解析器，把位置参数与关键字参数解析为 `ParsedArgs`；`tools/autograd/gen_python_functions.py` 在构建时生成 `torch/csrc/autograd/generated/python_torch_functions.cpp`，为每个算子提供 `METH_VARARGS | METH_KEYWORDS` 入口。Python 侧的类型声明位于 `torch/_C/_VariableFunctions.pyi`。
+
+**性质.**
+
+1. 每次调用包含参数解析、类型检查、引用计数增减与异常转换四段固定成本。
+2. 参数个数与关键字参数个数线性增加开销，位置参数路径短于关键字参数路径。
+3. 张量的 Python 包装与 C++ 对象共享引用计数，`THPVariable` 析构时递减，归零释放存储。
+4. 长计算期间绑定层释放 GIL，其它 Python 线程可推进，代价是加解锁开销。
+5. 直接调用 `torch.ops.aten.mm` 绕过 Python 包装函数，仍经过分发器。
+6. 批量接口把多次调用的固定成本合并为一次，单元素分摊成本下降。
+
+**公式.** 绑定成本与参数规模的关系为
+
+$$
+T_{\text{bind}}=c_0+c_1n_{\text{pos}}+c_2n_{\text{kw}},
+$$
+
+其中 $c_0$ 为固定开销，$c_1$、$c_2$ 为每参数开销，单位 µs。绑定成本在一次调用总时间中的占比为
+
+$$
+r=\frac{T_{\text{bind}}}{T_{\text{bind}}+T_{\text{dispatch}}+T_{\text{launch}}+T_{\text{dev}}}.
+$$
+
+**计算.** $c_0=0.40$、$c_1=0.15$、$c_2=0.25$，3 个位置参数、1 个关键字参数，$T_{\text{bind}}=0.40+0.45+0.25=1.10$ µs。
+
+**例题.** 某循环执行 1000 次逐元素算子，每次设备 3 µs，绑定 1.10 µs、分发 1.5 µs、启动 4 µs。求墙钟时间与加速比；若改为批量接口把 1000 次合并为 10 次，每次设备 300 µs，其余成本不变，再求墙钟时间。
+
+解：
+
+1. 单次主机成本 $1.10+1.5+4.0=6.60$ µs。
+2. 1000 次设备 $3\times1000=3000$ µs $=3$ ms，主机 $6.60\times1000=6600$ µs $=6.6$ ms。
+3. 墙钟下界 $\max(3,6.6)=6.6$ ms，主机受限。
+4. 批量后设备仍 3 ms（$10\times300$ µs），主机 $10\times6.60=66$ µs。
+5. 墙钟下界 $\max(3,0.066)=3$ ms。
+6. 加速比 $6.6/3=2.2$。
+
+检验：主机成本比 $66/6600=1/100$，等于调用次数比 $10/1000$；设备总量不变，加速完全来自固定成本的摊薄。
+
+**习题.**
+
+- D1 $c_0=0.5$、$c_1=0.1$、$c_2=0.2$，2 个位置参数、2 个关键字参数的绑定成本。
+- D1 上述绑定成本下 800 次调用的绑定总时间。
+- D2 绑定 1.2 µs、分发 1.6 µs、启动 4.2 µs、设备 2 µs，求单次占比与是否主机受限。
+- D2 说明 `THPVariable` 与 `at::Tensor` 共享引用计数的后果。
+- D3 给定单次成本与批量大小，写出加速比的表达式与成立条件。
+
+**习题答案.**
+
+1. $0.5+0.2+0.4=1.1$ µs。检验：四项相加。
+2. $800\times1.1=880$ µs。检验：单次乘次数。
+3. 主机 $7.0$ µs，设备 2 µs，占比 $7/9=77.8\%$，主机受限。检验：主机大于设备。
+4. 两侧析构只递减同一计数，存储只释放一次，避免双重释放与提前释放。检验：计数归零时机。
+5. 加速比 $S=(T_{\text{host}}+bnT_{\text{dev}})/(T_{\text{host}}+nT_{\text{dev}})$ 在设备总量不变时趋于 $b$；成立条件为固定成本主导且设备可合并。检验：$n\to\infty$ 时分母设备项主导。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出绑定层与张量包装的设计。
+- pybind11 文档（D32）：https://pybind11.readthedocs.io/ 。用途：给出 C++ 与 Python 的类型转换、GIL 与生命周期规则。
+
+### 2.2 分发器与算子键
+
+**定义.** 分发器（dispatcher）指根据张量属性选择算子实现的组件，实现位于 `aten/src/ATen/core/dispatch/Dispatcher.cpp`，单例由 `Dispatcher::singleton()` 返回。分发键（dispatch key）是枚举值，编码设备类型、布局、功能与后端：`CPU`、`CUDA`、`SparseCPU`、`AutogradCUDA`、`ADInplaceOrView`、`AutocastCUDA`、`PrivateUse1` 等。算子注册表（operator registry）把「算子名 + 重载名」映射到 `OperatorHandle`，每个句柄持有 `OperatorEntry`，其 `DispatchTable` 为键到函数指针的映射。`TORCH_LIBRARY_IMPL` 与 `m.impl(key, fn)` 写入该表。
+
+**性质.**
+
+1. 键集合由张量的设备、布局、`requires_grad`、梯度模式与自动混合精度状态决定。
+2. 键有优先级。`ADInplaceOrView` 高于 `AutogradCUDA`，`AutogradCUDA` 高于 `CUDA`。
+3. 未注册组合触发回退（fallback）或报错，报错信息包含算子名与键名。
+4. 复合键（如 `SparseCUDA`）是独立键，不会拆成两个键分别查找。
+5. 查找为数组索引加少量分支，单次成本约 1 至 2 µs。
+6. 线程局部的排除集（`c10::impl::LocalDispatchKeySet`）可临时屏蔽某键，`torch.no_grad()` 通过 `ExcludeDispatchKeyGuard` 排除 Autograd 键。
+
+**公式.** 设张量设备为 $d$、布局为 $l$、梯度模式为 $g$、自动混合精度为 $a$，键集合为
+
+$$
+K=\{B(d,l)\}\cup\{A(d)\mid g\}\cup\{V\}\cup\{C(d)\mid a\},
+$$
+
+其中 $B$ 为后端键、$A$ 为自动微分键、$V$ 为 `ADInplaceOrView`、$C$ 为自动混合精度键。命中实现为
+
+$$
+k^{*}=\arg\min_{k\in K}\pi(k),
+$$
+
+$\pi$ 为优先级函数，数值小者优先。
+
+**计算.** CUDA FP32 张量、`requires_grad=True`、梯度模式开启、未开启自动混合精度，键集合为 $\{CUDA,\ AutogradCUDA,\ ADInplaceOrView\}$，命中 `ADInplaceOrView`，其内核再转发到 `AutogradCUDA`，最后转发到 `CUDA`。
+
+**例题.** 对 `torch.mm(a, b)` 分别给出三种情形下的命中链与相对成本：(1) 两个 CUDA 张量要求梯度且梯度模式开启；(2) 两个 CUDA 张量不要求梯度；(3) 要求梯度但处于 `torch.no_grad()`。
+
+解：
+
+1. 情形 (1) 键集合含 `ADInplaceOrView` 与 `AutogradCUDA`，先命中 `ADInplaceOrView` 的 fallback，该 fallback 对非原地算子不改版本计数，转发到 `autograd::mm`，构造 `MmBackward` 节点并保存两个输入，再转发到 `CUDA` 的 `at::native::mm`。
+2. 情形 (2) 键集合不含 Autograd 键，直接命中 `CUDA`，进入 `aten/src/ATen/native/cuda/Blas.cpp` 的 `at::cuda::blas::gemm`。
+3. 情形 (3) `ExcludeDispatchKeyGuard` 从键集合移除 Autograd 键，`ADInplaceOrView` 仍在，路径为 fallback 后直接进入 `CUDA`。
+4. 成本：情形 (2) 分发约 1.2 µs；情形 (1) 三次查表约 3.6 µs，另加节点对象与保存引用的堆开销。
+5. 情形 (1) 的主机分发成本约为情形 (2) 的 3 倍，设备计算相同。
+
+检验：三种情形的设备计算相同，差异只在主机路径；`no_grad` 下 `AutogradCUDA` 被移除而 `ADInplaceOrView` 保留，说明排除集只作用于指定键。
+
+**习题.**
+
+- D1 CUDA FP16 张量、不要求梯度的键集合。
+- D1 上述张量在 `torch.no_grad()` 下的键集合差异。
+- D2 要求梯度的 CUDA 张量做原地加法的命中链。
+- D2 说明复合键为何不能拆开查找。
+- D3 给定三个候选键与优先级，写出命中键并说明回退条件。
+
+**习题答案.**
+
+1. $\{CUDA\}$（布局为稠密）。检验：无 Autograd 与 Autocast 键。
+2. 相同，$\{CUDA\}$。检验：本来就不含 Autograd 键。
+3. `ADInplaceOrView` → `AutogradCUDA` → `CUDA` 的 `add_`。检验：原地算子先由版本计数键处理。
+4. 复合键代表一种独立的存储与执行组合，拆开后无法表达该组合的约束。检验：`SparseCUDA` 与 `SparseCPU` 的内核不同。
+5. 取 $\pi$ 最小者；若该键无注册项，按回退链继续，全部缺失则报错。检验：逐键比较。
+
+引用资料：
+
+- PyTorch 自定义算子与库注册（D72）：https://pytorch.org/docs/stable/library.html 。用途：给出 `TORCH_LIBRARY`、`m.impl` 与分发键的注册规则。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `aten/src/ATen/core/dispatch/Dispatcher.cpp` 与 `c10/core/DispatchKeySet.h` 的实现。
+
+### 2.3 调度器与算子执行
+
+**定义.** 调度器（scheduler）指把算子实现提交到设备执行队列的组件。CUDA 侧由 `at::cuda::CUDAStream`、`c10::cuda::CUDAStreamGuard` 与驱动提交接口构成；内核启动写作 `kernel<<<grid, block, shared_bytes, stream>>>(args...)`，由 `cudaLaunchKernel` 完成。内存分配由 `c10::cuda::CUDACachingAllocator` 按流记录。提交调用在主机侧完成后立即返回，设备执行由驱动队列驱动。
+
+**性质.**
+
+1. 提交异步。函数返回只表示命令已入队，不表示内核完成。
+2. 同流有序。同一流上的内核按入队顺序开始，后一个内核不能越过前一个。
+3. 提交成本与内核规模无关，单次约 4 至 5 µs，主要由驱动参数打包与队列写入构成。
+4. 驱动队列深度有限，待处理提交达到上限时主机阻塞，直到设备消耗。
+5. 同步点来自显式同步、设备到主机拷贝、打印张量内容与依赖标量值的控制流。
+6. `CUDAStreamGuard` 在作用域内切换当前流，离开作用域恢复，切换本身约 0.2 µs。
+
+**公式.** 主机提交吞吐上限为 $1/t_{\text{launch}}$。设队列深度为 $D$、单内核设备时间为 $t_{\text{k}}$、提交时间为 $t_{\text{l}}$，当 $t_{\text{k}}<t_{\text{l}}$ 时待处理数按 $(1/t_{\text{k}}-1/t_{\text{l}})$ 增长，主机在累计 $D$ 个待处理提交后阻塞。设备受限与主机受限的判据为
+
+$$
+t_{\text{k}}>t_{\text{l}}\ \Rightarrow\ \text{设备受限},\qquad t_{\text{k}}<t_{\text{l}}\ \Rightarrow\ \text{主机受限}.
+$$
+
+**计算.** $t_{\text{l}}=5$ µs 时提交吞吐上限为 $2\times10^{5}$ 个/s；$D=1024$、$t_{\text{k}}=6$ µs 时主机可领先设备 $1024\times6=6.14$ ms。
+
+**例题.** 10000 个内核，单内核设备时间 6 µs、提交时间 5 µs，求设备时间、主机时间与墙钟时间；若设备时间降为 3 µs，再求墙钟时间并判断受限类型。
+
+解：
+
+1. 设备时间 $10000\times6=60000$ µs $=60$ ms。
+2. 主机时间 $10000\times5=50000$ µs $=50$ ms。
+3. 墙钟下界 $\max(60,50)=60$ ms，设备受限，主机有 10 ms 余量。
+4. 设备时间降为 3 µs，设备总量 $30$ ms，主机仍 50 ms。
+5. 墙钟下界 $\max(30,50)=50$ ms，主机受限；待处理数增长率为 $1/3-1/5=0.133$ 个/µs，队列在约 $1024/0.133=7.7$ ms 后填满，随后主机按设备完成速率推进。
+6. 受限类型由 $t_{\text{k}}$ 与 $t_{\text{l}}$ 的大小决定，与内核总数无关。
+
+检验：$60000/1000=60$ ms，$50000/1000=50$ ms；填满时间按 $D/(1/t_{\text{k}}-1/t_{\text{l}})$ 计算得 $1024/(0.333-0.2)=7680$ µs，与 $D\,t_{\text{k}}t_{\text{l}}/(t_{\text{l}}-t_{\text{k}})=1024\times15/2$ 一致。
+
+**习题.**
+
+- D1 $t_{\text{l}}=4$ µs 的提交吞吐上限。
+- D1 5000 个内核、$t_{\text{l}}=4$ µs 的主机总时间。
+- D2 2000 个内核、$t_{\text{k}}=2$ µs、$t_{\text{l}}=5$ µs，求墙钟时间与受限类型。
+- D2 列出三个引入隐式同步点的操作。
+- D3 给定 $t_{\text{k}}$、$t_{\text{l}}$、$D$，写出队列填满所需的内核数。
+
+**习题答案.**
+
+1. $2.5\times10^{5}$ 个/s。检验：$1/4$ µs。
+2. $5000\times4=20000$ µs $=20$ ms。检验：单次乘数量。
+3. 设备 4 ms、主机 10 ms，墙钟 10 ms，主机受限。检验：$t_{\text{k}}<t_{\text{l}}$。
+4. 设备同步、设备到主机拷贝、取标量值（`.item()`）。检验：三者都要求设备完成。
+5. $D\,t_{\text{l}}/(t_{\text{l}}-t_{\text{k}})$。检验：待处理增量速率为 $(t_{\text{l}}-t_{\text{k}})/(t_{\text{k}}t_{\text{l}})$，取倒数乘 $D$。
+
+引用资料：
+
+- CUDA C++ Programming Guide（D38）：https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html 。用途：给出内核启动、流与异步执行的语义。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `c10/cuda/CUDAStream.cpp` 与 `c10/cuda/CUDACachingAllocator.cpp` 的实现位置。
+
+### 2.4 反向引擎
+
+**定义.** 反向引擎（autograd engine）指执行反向图的组件，实现位于 `torch/csrc/autograd/engine.cpp`，类为 `Engine`，入口方法为 `execute`。图由节点（`Node`，定义于 `torch/csrc/autograd/function.h`）与边（`Edge`）组成。每个节点持有 `dependencies_`，记录尚未完成的输入依赖数；`GraphTask` 持有就绪队列 `ready_queue` 与按设备划分的 `cpu_ready_queue`。工作线程 `worker_thread` 调用 `thread_main`，从队列取出节点并执行 `call_function`。
+
+**性质.**
+
+1. 依赖计数归零的节点进入就绪队列，就绪即可执行，与图的拓扑层无关。
+2. 默认每个设备一个工作线程，同设备节点顺序执行，跨设备节点并行。
+3. 节点执行后递减后继节点的依赖计数，递减到零时后继入队。
+4. 节点入队与出队有固定成本，单节点约 2 至 5 µs，节点数多时不可忽略。
+5. 参数梯度在 `AccumulateGrad` 节点累加，多路径梯度在此汇合。
+6. `retain_graph=False` 时图在执行完后释放，保存的中间张量随之释放。
+
+**公式.** 设节点 $v$ 的依赖数为 $\delta(v)$，执行完节点 $u$ 后对其每个后继 $v$ 执行 $\delta(v)\leftarrow\delta(v)-1$，当 $\delta(v)=0$ 时 $v$ 入队。串行执行时间为
+
+$$
+T_{\text{seq}}=\sum_{v}t_{v}+n\,t_{\text{sched}},
+$$
+
+其中 $t_v$ 为节点计算时间，$t_{\text{sched}}$ 为单节点调度成本，$n$ 为节点数。关键路径长度 $L_{\text{cp}}$ 给出并行执行的时间下界 $T\ge L_{\text{cp}}+n\,t_{\text{sched}}$。
+
+**计算.** 100 层链式结构，每层反向 100 µs，调度 3 µs，串行时间 $100\times(100+3)=10300$ µs $=10.3$ ms。
+
+**例题.** 反向图为：损失节点 $\ell$ 输出到 $A$，$A$ 的两个输出分别到 $B$ 与 $C$，$B$、$C$ 都输出到 $D$。节点时间 $A=200$ µs、$B=50$ µs、$C=80$ µs、$D=300$ µs，调度 3 µs。求依赖计数、执行顺序、单设备与双设备下的总时间。
+
+解：
+
+1. 依赖计数：$\delta(A)=1$（来自 $\ell$），$\delta(B)=1$，$\delta(C)=1$，$\delta(D)=2$（来自 $B$ 与 $C$）。
+2. $\ell$ 执行后 $\delta(A)$ 归零，$A$ 入队并执行。
+3. $A$ 执行后 $\delta(B)$ 与 $\delta(C)$ 归零，二者入队。
+4. 单设备按队列顺序执行 $B$、$C$，总计算 $200+50+80+300=630$ µs。
+5. 加调度 $4\times3=12$ µs，总 $642$ µs。
+6. 双设备下 $B$ 与 $C$ 并行，最长时间 $\max(50,80)=80$ µs，总计算 $200+80+300=580$ µs，加调度 $592$ µs。
+
+检验：$580+12=592$，与逐步相加一致；$B$、$C$ 的并行节省 $\min(50,80)=50$ µs，$642-592=50$ µs。
+
+**习题.**
+
+- D1 链式 50 层、每层 80 µs、调度 4 µs 的串行时间。
+- D1 上述图的关键路径长度（按节点时间计）。
+- D2 一个节点有 3 个前驱，执行完 2 个前驱后其依赖计数为多少。
+- D2 说明 `AccumulateGrad` 节点的作用。
+- D3 给定分支图，写出单设备与双设备的时间差表达式。
+
+**习题答案.**
+
+1. $50\times84=4200$ µs $=4.2$ ms。检验：$80+4$ 乘层数。
+2. $50\times80=4000$ µs。检验：链式关键路径等于全部节点。
+3. 1。检验：$3-2$。
+4. 把多条路径产生的同一参数梯度相加，写入参数的梯度缓冲。检验：多路径汇合点。
+5. 差值等于可并行分支中较短者的时间。检验：并行只节省重叠部分。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出反向引擎的依赖计数与就绪队列设计。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `torch/csrc/autograd/engine.cpp` 与 `torch/csrc/autograd/function.h` 的实现。
+
+## 第 3 章 源码阅读方法
+
+### 3.1 入口定位
+
+**定义.** 入口定位（entry localization）指从公开 API 名称出发，逐层确定 Python 定义、绑定入口、C++ 声明与实现文件的过程。以 `torch.softmax` 为例，其定义由 `torch/_C/_VariableFunctions.pyi` 声明，绑定实现在生成的 `torch/csrc/autograd/generated/python_torch_functions.cpp`；C++ 声明由 `tools/codegen` 从 `aten/src/ATen/native/native_functions.yaml` 生成到 `build/aten/src/ATen/Operators.h`；实现入口在 `aten/src/ATen/native/SoftMax.cpp`；设备实现在 `aten/src/ATen/native/cuda/SoftMax.cu`。模块接口 `torch.nn.functional.softmax` 定义在 `torch/nn/functional.py`，它转向张量方法或 `torch._C._nn.softmax`。
+
+**性质.**
+
+1. 名称到实现的映射由生成文件承载，生成的唯一来源是 `native_functions.yaml`。
+2. 同名算子有多个重载（`Tensor`、`out`、`Scalar`），重载名区分签名，定位时须先确定重载。
+3. 复合算子先做分解。`softmax` 在自动微分键上分解为 `exp`、`sum`、`div` 等基本算子。
+4. Python 与 C++ 名称可能不同。`F.softmax` 最终进入 `_softmax`，`F.linear` 进入 `addmm` 或 `matmul`。
+5. 定位依赖构建产物。源码树中的生成文件位于 `build/aten/src/ATen/`，未构建时不存在。
+6. 从公开 API 到设备内核通常跨 4 至 6 个文件，跨层次数等于分发次数加一次绑定。
+
+**公式.** 定位路径的长度按跨层次数计：
+
+$$
+L_{\text{path}}=1+n_{\text{bind}}+n_{\text{dispatch}}+n_{\text{decomp}},
+$$
+
+其中 $n_{\text{bind}}$ 为绑定层跳数，$n_{\text{dispatch}}$ 为分发次数，$n_{\text{decomp}}$ 为分解跳数。
+
+**计算.** `torch.softmax` 的路径为：公开 API 定义（1）→ Python 绑定（1）→ `at::_softmax` 分发（1）→ `at::native::softmax`（1）→ `_softmax` 分发（1）→ CUDA 内核。按跨层计 $L_{\text{path}}=1+1+2+0=4$，内核为终点不计入。
+
+**例题.** 给出从 `torch.nn.functional.softmax` 到 CUDA 内核的完整定位路径，逐步标注文件与符号，并指出每一跳的判据。
+
+解：
+
+1. `torch/nn/functional.py` 中 `softmax` 函数，判据为函数定义与文档字符串。
+2. 该函数在 `dtype` 为空且输入为浮点时调用 `input.softmax(dim)`，否则调用 `torch._C._nn.softmax`。
+3. 张量方法 `softmax` 由 `torch/csrc/autograd/python_variable_methods.cpp` 的 `THPVariable_softmax` 接收。
+4. 该入口调用 `at::_softmax`，其声明在生成文件 `build/aten/src/ATen/Operators.h`，源头为 `native_functions.yaml` 中的 `softmax.int` 条目。
+5. 分发命中 `CompositeExplicitAutograd`，进入 `aten/src/ATen/native/SoftMax.cpp` 的 `at::native::softmax`。
+6. 该函数调用 `_softmax`，再次分发命中 `CUDA`，进入 `aten/src/ATen/native/cuda/SoftMax.cu` 的 `cunn_SoftMaxForward` 模板内核。
+
+检验：6 步对应 4 个文件与 2 次分发，$L_{\text{path}}=1+1+2+0=4$（按跨文件计）；`native_functions.yaml` 中 `softmax.int` 的 `dispatch` 字段是第 5 步的依据。
+
+**习题.**
+
+- D1 `torch.mm` 的 C++ 声明由哪个文件生成，源头文件是什么。
+- D1 `F.linear` 在无偏置时最终调用哪个 ATen 算子。
+- D2 说明为何定位前要先确定重载名。
+- D2 `torch.ops.aten.softmax.int` 调用与 `torch.softmax` 的路径差异。
+- D3 给定一个自定义算子名，写出定位所需的三类文件与判据。
+
+**习题答案.**
+
+1. `build/aten/src/ATen/Operators.h`，源头 `aten/src/ATen/native/native_functions.yaml`。检验：生成关系。
+2. `matmul`（或 `mm`，取决于输入维数）。检验：`F.linear` 的实现分支。
+3. 不同重载对应不同签名与不同内核，重载名决定注册表条目。检验：条目以名称加重载为键。
+4. 前者跳过 Python 包装函数，直接进入分发器，少一跳绑定。检验：`torch/_ops.py` 的 `OpOverloadPacket`。
+5. 声明文件（生成头）、注册文件（`Register*.cpp`）、实现文件（`aten/src/ATen/native/` 下的 `.cpp` 或 `.cu`）。检验：声明、注册、实现三段。
+
+引用资料：
+
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `aten/src/ATen/native/SoftMax.cpp`、`SoftMax.cu` 与 `native_functions.yaml` 的位置。
+- PyTorch C++ 前端（D66）：https://pytorch.org/cppdocs/ 。用途：给出 ATen 算子声明与 C++ 调用接口的组织方式。
+
+### 3.2 注册宏与代码生成
+
+**定义.** 注册宏（registration macro）指在静态初始化阶段把算子写入注册表的宏。`TORCH_LIBRARY(ns, m)` 定义命名空间与 `m.def` 声明的算子模式；`TORCH_LIBRARY_IMPL(ns, key, m)` 把实现绑定到分发键，`m.impl("name", TORCH_FN(fn))` 写入函数指针。ATen 内置算子由 `native_functions.yaml` 的 `dispatch` 字段经 `tools/codegen` 生成 `RegisterCPU.cpp`、`RegisterCUDA.cpp`、`RegisterCompositeExplicitAutograd.cpp` 等文件，生成代码在静态初始化时调用 `Dispatcher::registerDef` 与 `registerImpl`。
+
+**性质.**
+
+1. 静态初始化早于 `main`，注册表在所有算子调用之前就绪。
+2. 注册项包含算子名、重载名、模式字符串、别名分析信息、分发键与函数指针。
+3. `m.def` 只定义模式，`m.impl` 才提供实现；缺少实现的键在调用时报错或回退。
+4. 代码生成避免手写分发代码，`native_functions.yaml` 是唯一事实来源。
+5. 重复注册同一名称与键会抛错，注册顺序不影响查找结果。
+6. 注册表常驻内存，条目数等于各算子的键数之和。
+
+**公式.** 注册表结构可写为
+
+$$
+R=\{(n,o,\sigma,\alpha,K,f)\},
+$$
+
+其中 $n$ 为名称、$o$ 为重载、$\sigma$ 为模式、$\alpha$ 为别名分析、$K$ 为键集合、$f$ 为实现函数。条目总数为 $N_R=\sum_{i}|K_i|$。
+
+**计算.** 3000 个算子、平均 3 个键，条目 $9000$ 个，每条约 100 B，常驻约 0.9 MB。
+
+**例题.** 为一个自定义算子 `my_ops::scale(Tensor x, float s) -> Tensor` 写出注册代码，逐行说明语义，并给出它在 CPU 与 CUDA 上的注册表条目字段。
+
+```cpp
+TORCH_LIBRARY(my_ops, m) {
+  m.def("scale(Tensor x, float s) -> Tensor");
+}
+TORCH_LIBRARY_IMPL(my_ops, CPU, m) {
+  m.impl("scale", TORCH_FN(scale_cpu));
+}
+TORCH_LIBRARY_IMPL(my_ops, CUDA, m) {
+  m.impl("scale", TORCH_FN(scale_cuda));
+}
+```
+
+解：
+
+1. 第 1 行声明命名空间 `my_ops`，宏展开为一个静态对象，构造时注册模式。
+2. 第 2 行 `m.def` 写入模式字符串，声明输入为张量与标量、输出为张量，供前端做参数检查。
+3. 第 4 行把作用域限定到 `CPU` 键，静态对象只在该键下注册。
+4. 第 5 行 `m.impl` 把 `scale_cpu` 的函数指针写入 `CPU` 键的 `DispatchTable`，`TORCH_FN` 在编译期解析重载。
+5. 第 7、8 行同理写入 `CUDA` 键，`scale_cuda` 需自行从当前流取流句柄并提交内核。
+6. 两条注册项的字段为 $(n=\texttt{scale},o=\texttt{""},\sigma=\texttt{"scale(Tensor x, float s) -> Tensor"},\alpha=\varnothing,K=\{\texttt{CPU}\},f=\texttt{scale\_cpu})$ 与 $K=\{\texttt{CUDA}\},f=\texttt{scale\_cuda}$。
+
+检验：两条条目共享同一模式、同一名称，仅键与函数指针不同；调用时按 2.2 的优先级在 $K$ 中查表，不会出现两条同时命中。
+
+**习题.**
+
+- D1 注册项中 `m.def` 与 `m.impl` 各自承担什么。
+- D1 3000 个算子、平均 4 个键的条目总数。
+- D2 给出仅注册 CPU 实现时，CUDA 输入调用的结果。
+- D2 说明 `native_functions.yaml` 中 `dispatch` 字段与生成文件的关系。
+- D3 给定一个算子需要 Autograd 支持，写出还需注册的键与顺序。
+
+**习题答案.**
+
+1. `m.def` 定义模式，`m.impl` 绑定实现。检验：模式用于检查，实现用于执行。
+2. 12000。检验：$3000\times4$。
+3. 报错，提示该键无实现；若存在 fallback 则走 fallback。检验：注册表查表结果为空。
+4. `dispatch` 字段决定生成哪些 `Register<Key>.cpp` 及其中的 `m.impl` 条目。检验：生成器输入。
+5. 还需 `Autograd`（或 `AutogradCUDA`）键与 `ADInplaceOrView` 键，顺序为 `ADInplaceOrView`、`Autograd`、后端。检验：优先级顺序。
+
+引用资料：
+
+- PyTorch 自定义算子与库注册（D72）：https://pytorch.org/docs/stable/library.html 。用途：给出 `TORCH_LIBRARY` 与 `TORCH_LIBRARY_IMPL` 的完整语义。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `aten/src/ATen/native/native_functions.yaml` 与 `torch/library.h` 的字段定义。
+
+### 3.3 调用链追踪
+
+**定义.** 调用链追踪（call-chain tracing）指记录一次运算跨层的函数调用、每层输入输出与异步边界。以 `torch.mm` 为例，链为：`THPVariable_mm`（`torch/csrc/autograd/python_variable_methods.cpp`）→ `at::mm`（生成声明）→ 分发器 → `at::native::mm`（CPU，`aten/src/ATen/native/LinearAlgebra.cpp`）或 `at::cuda::blas::gemm`（`aten/src/ATen/cuda/CUDABlas.cpp`）→ `cublasGemmEx` → 设备内核。异步边界位于 `cublasGemmEx` 返回处：主机继续提交后续算子，设备在指定流上执行。
+
+**性质.**
+
+1. 每层记录输入张量的形状、步长、设备与输出张量的归属，副作用单独标注。
+2. 主机与设备的边界用异步提交点标识，边界之后的时间不计入主机路径。
+3. 反向链与前向链方向相反，节点类型不同，链长由保存的输出数决定。
+4. 追踪深度受内联影响。被内联的短函数不产生独立栈帧，编译器优化级别改变可见层数。
+5. 动态分发使同一 API 在不同输入属性下走不同路径，追踪须固定设备、dtype 与梯度模式。
+6. 追踪一条链的成本约为链长的函数调用开销之和，与张量规模无关。
+
+**公式.** 端到端时间分解为
+
+$$
+T_{\text{total}}=\sum_{i}T_{\text{host},i}+\max\Big(0,\ T_{\text{dev}}-\sum_{i}T_{\text{host},i}\Big),
+$$
+
+其中 $T_{\text{host},i}$ 为第 $i$ 段主机时间，$T_{\text{dev}}$ 为设备段总时间。主机占比为 $\sum T_{\text{host},i}/T_{\text{total}}$。
+
+**计算.** 4096 阶 FP16 矩阵乘，计算量 $2\times4096^{3}=1.374\times10^{11}$ FLOP，按 312 TFLOPS 计设备时间 0.44 ms；主机路径 $1.1+1.2+2.0+5.0=9.3$ µs，占比 $9.3/(440+9.3)=2.1\%$。
+
+**例题.** 追踪一次形状 $(32,4096,4096)$ 的 FP16 softmax（沿最后一维），已知设备有效带宽 1.5 TB/s、主机路径 8.2 µs。求读写字节、设备时间与主机占比，并指出链上唯一的异步边界。
+
+解：
+
+1. 元素数 $32\times4096\times4096=5.369\times10^{8}$。
+2. 每元素 2 B，读一遍 $1.074\times10^{9}$ B，写一遍同量，合计 $2.147\times10^{9}$ B $=2.0$ GiB。
+3. 设备时间 $2.147/1500=1.43$ ms。
+4. 主机占比 $8.2/(1430+8.2)=0.57\%$。
+5. 异步边界在内核提交处：主机在 `cunn_SoftMaxForward` 的启动配置完成后返回。
+6. 若后续有依赖该输出的归约，同步点在读取标量或下一次设备到主机拷贝处。
+
+检验：字节数为元素数的 4 倍（读写各 2 B），$5.369\times10^{8}\times4=2.147\times10^{9}$，与第 2 步一致；时间 $2147/1500=1.43$ ms，量纲为 GB 除以 GB/s。
+
+**习题.**
+
+- D1 1024 阶 FP16 矩阵乘的计算量与 312 TFLOPS 下的设备时间。
+- D1 上述矩阵乘主机路径 9 µs 的占比。
+- D2 追踪 `torch.relu` 在 CPU 上的链，列出至少三层。
+- D2 说明异步边界对主机占比计算的影响。
+- D3 给定一条链的各段主机时间与设备时间，写出墙钟时间与可隐藏段。
+
+**习题答案.**
+
+1. $2\times1024^{3}=2.147\times10^{9}$ FLOP，$6.9$ µs。检验：$2.147/312$。
+2. $9/(6.9+9)=56.6\%$。检验：分母含主机。
+3. `THPVariable_relu` → 分发器 → `at::native::relu`（`aten/src/ATen/native/Activation.cpp`）→ 向量化内核。检验：绑定、分发、实现三层。
+4. 异步边界之后主机时间与设备时间重叠，占比须用墙钟而非两段之和。检验：重叠段的排除。
+5. 墙钟 $\sum T_{\text{host}}+\max(0,T_{\text{dev}}-\sum T_{\text{host}})$，可隐藏段为 $\min(\sum T_{\text{host}},T_{\text{dev}})$。检验：取两者较小值。
+
+引用资料：
+
+- PyTorch 论文（P16）：https://arxiv.org/abs/1912.01703 。用途：给出调度器与异步执行的调用路径。
+- cuDNN 文档（D39）：https://docs.nvidia.com/deeplearning/cudnn/ 。用途：给出库调用与流语义的边界。
+
+### 3.4 日志与调试开关
+
+**定义.** 调试开关指框架提供的日志与环境变量：`TORCH_LOGS="dispatch"` 输出每次分发的算子名与键，`TORCH_LOGS="graph_breaks"` 输出 TorchDynamo 的捕获中断原因，`TORCH_LOGS="inductor"` 输出编译后端的调度与生成信息；`TORCH_SHOW_CPP_STACKTRACES=1` 在 Python 异常中附带 C++ 调用栈；`torch._C._dispatch_dump("aten::mm")` 打印该算子的注册表；`torch.profiler.profile` 以 CUPTI 采集算子、内核与内存事件。
+
+**性质.**
+
+1. 日志改变时序，单条分发日志的打印成本可达 10 µs 以上，测时间须关闭日志。
+2. 日志一般不改变执行路径，可用于确认命中键与实现名。
+3. 采集调用栈需要符号化，符号缺失时栈帧只显示地址。
+4. profiler 的采集有固定开销，采样率越高、记录栈越深，开销越大。
+5. 内存快照记录分配点与释放点，快照本身占用显存与主机内存。
+6. 观测口径须固定：预热次数、同步方式、统计区间与是否包含首次编译。
+
+**公式.** 观测开销比为
+
+$$
+r_{o}=\frac{T_{\text{obs}}-T_{0}}{T_{0}},
+$$
+
+其中 $T_0$ 为无观测时间。给定相对误差 $\epsilon$、标准差 $\sigma$ 与置信系数 $z$，所需样本数满足
+
+$$
+n\ge\Big(\frac{z\sigma}{\epsilon}\Big)^{2}.
+$$
+
+**计算.** $T_0=10$ ms、$T_{\text{obs}}=12$ ms，$r_o=20\%$；$\sigma=0.5$ ms、$\epsilon=0.1$ ms、$z=1.96$，$n\ge(1.96\times0.5/0.1)^{2}=96$。
+
+**例题.** 一次 `torch.mm` 调用在 profiler 中显示事件 `aten::mm`、`autograd::MmBackward` 与 `autograd::engine::evaluate_function`，另一次只显示 `aten::mm` 与一个 CUDA 内核。判断两次调用所处的模式，并说明判据。
+
+解：
+
+1. 第一次出现 `MmBackward`，说明前向在梯度模式下执行，反向节点已构造并执行。
+2. 出现 `evaluate_function`，说明反向引擎已运行，依赖计数归零后调度了该节点。
+3. 第二次只有前向算子与内核，没有反向事件，说明处于 `torch.no_grad()` 或输入不要求梯度。
+4. 判据是事件类型与嵌套关系：反向事件嵌套在 `evaluate_function` 之下，前向事件不嵌套。
+5. 若第一次还出现 `aten::copy_` 与 `cudaMemcpy`，说明梯度在设备间同步。
+6. 两次的设备内核名相同，说明计算路径一致，差异只在自动微分层。
+
+检验：事件名与 2.2 的键集合对应，`MmBackward` 对应 `AutogradCUDA` 键，缺失该事件即键集合不含 Autograd。
+
+**习题.**
+
+- D1 无观测 8 ms、观测 9.6 ms 的开销比。
+- D1 $\sigma=0.4$ ms、$\epsilon=0.1$ ms、$z=1.96$ 的样本数下界。
+- D2 说明为何测时间前要预热并关闭日志。
+- D2 `TORCH_LOGS="graph_breaks"` 的输出能回答什么问题。
+- D3 给定 profiler 事件列表，判断是否发生了隐式同步并说明依据。
+
+**习题答案.**
+
+1. $20\%$。检验：$(9.6-8)/8$。
+2. $n\ge(1.96\times0.4/0.1)^{2}=61.5$，取 62。检验：向上取整。
+3. 首次调用含编译、分配器预热与缓存未命中；日志打印拉长主机路径。检验：两者都改变首轮时间。
+4. 回答某段 Python 代码为何未被捕获为图，给出中断的字节码位置与原因。检验：日志字段。
+5. 事件序列中出现 `cudaStreamSynchronize` 或 `cudaMemcpy` 且其后紧跟主机事件，说明存在隐式同步。检验：同步调用名。
+
+引用资料：
+
+- PyTorch Profiler（D77）：https://pytorch.org/docs/stable/profiler.html 。用途：给出算子、内核与内存事件的采集口径。
+- PyTorch torch.compiler 文档（D95）：https://pytorch.org/docs/stable/torch.compiler.html 。用途：给出 `TORCH_LOGS` 的日志类别与用途。
+
+## 第 4 章 扩展与自定义算子
+
+### 4.1 自定义算子注册
+
+**定义.** 自定义算子（custom operator）指在框架之外实现、按框架的注册规则接入的算子。Python 侧用 `torch.autograd.Function` 定义 `forward(ctx, ...)` 与 `backward(ctx, grad_out)`，用 `ctx.save_for_backward` 保存反向所需张量；PyTorch 2 起用 `torch.library.custom_op` 声明模式、`register_fake` 提供形状推导、`register_autograd` 提供反向；C++ 侧用 `TORCH_LIBRARY` 与 `TORCH_LIBRARY_IMPL`，接入方式见 3.2。三种接入都写入同一张注册表。
+
+**性质.**
+
+1. `autograd.Function` 每次调用创建一个 `ctx` 对象与一个反向节点，Python 侧开销约 10 至 20 µs。
+2. 未定义 `backward` 时输出不参与反向，梯度为 `None`。
+3. 输出为非标量时，`backward` 收到与输出同形状的梯度张量，逐元素相乘后再归约。
+4. 原地修改输入须调用 `ctx.mark_dirty`，否则版本计数检查抛错。
+5. `save_for_backward` 保存的张量在反向时校验版本计数，前向之后被修改则报错。
+6. C++ 注册的算子无 Python 解释开销，单次调用只剩分发与内核提交。
+
+**公式.** 一次自定义算子调用的额外成本为
+
+$$
+T_{\text{custom}}=t_{\text{py}}+t_{\text{ctx}}+t_{\text{save}}+t_{\text{node}},
+$$
+
+其中 $t_{\text{py}}$ 为 Python 调用开销，$t_{\text{ctx}}$ 为上下文创建，$t_{\text{save}}$ 为保存引用，$t_{\text{node}}$ 为反向节点构造。相对原生算子的成本倍数为 $T_{\text{custom}}/T_{\text{native}}$。
+
+**计算.** $t_{\text{py}}=8$、$t_{\text{ctx}}=3$、$t_{\text{save}}=1$、$t_{\text{node}}=3$，合计 15 µs；原生算子主机路径 6 µs，倍数 2.5。
+
+**例题.** 实现一个自定义 ReLU，写出前向与反向，逐行说明语义与代价，并计算设备时间 100 µs 时的主机占比。
+
+```python
+class MyReLU(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x):
+        ctx.save_for_backward(x)
+        return x.clamp(min=0)
+
+    @staticmethod
+    def backward(ctx, grad_out):
+        (x,) = ctx.saved_tensors
+        return grad_out * (x > 0).to(grad_out.dtype)
+```
+
+解：
+
+1. 类定义注册到 `torch.autograd.Function`，调用时经由 `torch/csrc/autograd/python_function.cpp` 进入 C++。
+2. `forward` 第 1 行保存输入引用，引用计数加一，张量在反向之前不会被释放。
+3. `forward` 第 2 行调用 `clamp`，该调用本身再走一次分发与内核提交，约 6 µs。
+4. `backward` 第 1 行取回保存张量，触发版本计数校验，若前向之后被原地修改则抛错。
+5. `backward` 第 2 行构造布尔比较与类型转换两个临时张量，各占一次内核与一份显存。
+6. 主机成本约 15 µs 加 `clamp` 的 6 µs 等于 21 µs，占 $21/(100+21)=17.4\%$。
+
+检验：保存的只有输入一份，反向所需的中间结果由比较重新计算，显存换取了保存量；主机占比分母含主机自身。
+
+**习题.**
+
+- D1 四项成本为 8、3、1、3 µs 的自定义算子总成本。
+- D1 上述成本相对 6 µs 原生路径的倍数。
+- D2 说明 `mark_dirty` 缺失时的后果。
+- D2 输出为非标量时，`backward` 的输入形状是什么。
+- D3 给定保存量与重算成本，比较保存中间结果与在反向重算两种方案。
+
+**习题答案.**
+
+1. 15 µs。检验：四项相加。
+2. 2.5。检验：$15/6$。
+3. 原地修改未登记，版本计数与前向记录不一致，反向校验抛错。检验：版本计数比较。
+4. 与输出同形状。检验：链式法则的梯度维度对齐。
+5. 保存方案显存 $M$、时间 $t$；重算方案显存 $M'<M$、时间 $t+\Delta t$。选择依据为容量约束与时间预算。检验：两方案差值。
+
+引用资料：
+
+- PyTorch 自定义算子与库注册（D72）：https://pytorch.org/docs/stable/library.html 。用途：给出 `custom_op`、`register_fake` 与 `register_autograd` 的接口语义。
+- PyTorch 源码仓库（C01）：https://github.com/pytorch/pytorch 。用途：给出 `torch/csrc/autograd/python_function.cpp` 与 `torch/_library/` 的实现位置。
+
+### 4.2 扩展机制对比
+
+**定义.** 扩展机制指把外部实现接入框架的三种方式：Python 扩展（`torch.autograd.Function` 与 `torch.library` 的 Python 实现）、绑定扩展（`torch.utils.cpp_extension.load` 以 pybind11 包装 C++ 函数）、注册扩展（`TORCH_LIBRARY` 写入分发器，供 C++ 与编译后端调用）。三者在构建方式、调用开销与可被编译后端捕获的程度上不同。
+
+**性质.**
+
+1. Python 扩展每次调用跨解释器边界，开销约 10 至 20 µs。
+2. 绑定扩展经 pybind11 转换参数，开销约 1 至 2 µs，且需处理 GIL。
+3. 注册扩展进入分发器，开销为一次分发加函数调用，约 1.5 至 2 µs。
+4. Python 扩展对 TorchDynamo 不透明，默认触发图中断；注册扩展可被捕获。
+5. 编译式扩展在 AOT 阶段生成代码，运行时无解释器与绑定开销。
+6. 部署时算子库版本须与运行时匹配，绑定扩展的 ABI 依赖更严格。
+
+**公式.** 设调用次数 $n$、单次调用开销 $t_{\text{call}}$、单次内核时间 $t_{\text{k}}$，总时间为
+
+$$
+T=n\,(t_{\text{call}}+t_{\text{k}}).
+$$
+
+调用开销占比为 $r=t_{\text{call}}/(t_{\text{call}}+t_{\text{k}})$。
+
+**计算.** $n=10^{5}$、$t_{\text{k}}=3$ µs，Python 路径 $t_{\text{call}}=15$ µs，$T=1.8$ s；注册路径 $t_{\text{call}}=2$ µs，$T=0.5$ s。
+
+**例题.** 同一逐元素算子在 10 万次调用下比较四种实现：Python 扩展 15 µs、pybind11 绑定 3 µs、分发器注册 1.5 µs、编译融合后 1000 个内核每个 300 µs。设备单次内核 3 µs。求各方案总时间与相对最优的倍数。
+
+解：
+
+1. Python 扩展 $(15+3)\times10^{5}=1.8$ s。
+2. pybind11 绑定 $(3+3)\times10^{5}=0.6$ s。
+3. 分发器注册 $(1.5+3)\times10^{5}=0.45$ s。
+4. 编译融合 $1000\times(300+0)=0.3$ s（融合后每个内核覆盖 100 个元素组）。
+5. 以 0.3 s 为基准，倍数分别为 6、2、1.5、1。
+6. 元素总量相同，差异来自调用开销与内核遍历次数。
+
+检验：$1.8/0.3=6$、$0.6/0.3=2$、$0.45/0.3=1.5$；融合方案的内核数 $1000$ 与调用数 $10^{5}$ 之比为 $1/100$，与每内核覆盖 100 个元素组一致。
+
+**习题.**
+
+- D1 调用开销 2 µs、内核 4 µs 的占比。
+- D1 上述配置 5 万次调用的总时间。
+- D2 比较 Python 与注册扩展在 1 万次调用下的时间差。
+- D2 说明 Python 扩展触发图中断的原因。
+- D3 给定调用次数与融合倍数，写出融合相对未融合的加速比。
+
+**习题答案.**
+
+1. $2/6=33.3\%$。检验：开销除以总和。
+2. $50000\times6=0.3$ s。检验：单次乘次数。
+3. Python $(15+3)\times10^{4}=0.18$ s，注册 $(1.5+3)\times10^{4}=0.045$ s，差 0.135 s。检验：两项相减。
+4. TorchDynamo 只能追踪可识别的字节码与算子，Python 函数体不在其算子集内。检验：捕获范围。
+5. 设融合倍数 $b$，加速比 $S=b\,(t_{\text{call}}+t_{\text{k}})/(b\,t_{\text{call}}+t_{\text{k}})$。检验：$b=1$ 时为 1。
+
+引用资料：
+
+- pybind11 文档（D32）：https://pybind11.readthedocs.io/ 。用途：给出绑定层的类型转换与 GIL 处理。
+- PyTorch torch.compiler 文档（D95）：https://pytorch.org/docs/stable/torch.compiler.html 。用途：给出可捕获与不可捕获算子的边界。
+
+### 4.3 与编译后端的衔接
+
+**定义.** 编译后端指 TorchDynamo、AOTAutograd 与 Inductor 组成的链路：TorchDynamo 在 `torch/_dynamo/eval_frame.py` 捕获 Python 字节码并生成 FX 图，AOTAutograd 在 `torch/_functorch/` 下把前向图切分为前向与反向两张图，Inductor 在 `torch/_inductor/compile_fx.py` 生成 Triton 或 C++ 内核。自定义算子接入该链路需要两类信息：`register_fake` 提供输出元数据（形状、dtype、设备），分解（decomposition）提供等价的 basic 算子组合。
+
+**性质.**
+
+1. 缺少 fake 实现时，符号形状追踪得不到输出元数据，算子无法进入图。
+2. 缺少分解时，Inductor 把算子当作不透明调用，只能生成外部函数调用，前后算子仍可融合。
+3. 有 fake 而无分解时，算子保留为 `extern_kernels` 调用，融合边界停在算子两侧。
+4. 分解须数值等价，且不能引入随机性、主机同步或未声明的副作用。
+5. 副作用须通过 `mutates_args` 声明，未声明时编译器可能重排或删除调用。
+6. 融合后调用次数下降、单内核时间上升，设备利用率提高而主机开销下降。
+
+**公式.** 融合前后的时间比为
+
+$$
+S=\frac{n_{\text{op}}t_{\text{l}}+\sum_{i}t_{\text{k},i}}{n_{\text{f}}t_{\text{l}}+\sum_{j}t'_{\text{k},j}},
+$$
+
+其中 $n_{\text{op}}$ 与 $n_{\text{f}}$ 为融合前后的内核数，$t_{\text{l}}$ 为提交成本。不可融合造成的额外遍历字节为
+
+$$
+\Delta B=2b\prod_{k}d_{k}\,n_{\text{extra}},
+$$
+
+$n_{\text{extra}}$ 为额外遍历次数。
+
+**计算.** 每个算子读写 67.1 MB，3 个不可融合算子各占 2 次遍历，共 $6\times67.1=402.6$ MB；按 1.5 TB/s 计 268 µs。
+
+**例题.** 一个模型含 3 个自定义算子（各读写 64 MiB）与 2 个逐元素算子，未融合共 7 次遍历；若全部可融合则为 2 次遍历。设备带宽 1.5 TB/s，提交成本 5 µs。分别求两种情况的字节、设备时间与总时间，并给出自定义算子缺少分解时的结论。
+
+解：
+
+1. 单次遍历 $67.1$ MB，未融合 $7\times67.1=469.7$ MB。
+2. 未融合设备时间 $469.7/1500=313$ µs。
+3. 融合后 $2\times67.1=134.2$ MB，设备时间 $89.5$ µs。
+4. 未融合内核数 7，提交 $35$ µs，总 $348$ µs；融合内核数 2，提交 $10$ µs，总 $99.5$ µs。
+5. 时间比 $348/99.5=3.5$。
+6. 3 个自定义算子缺少分解时保持为外部调用，额外 $6$ 次遍历 $402.6$ MB，即 $268$ µs，融合只能覆盖其余逐元素算子。
+
+检验：$469.7/134.2=3.5$，与时间比一致；额外遍历字节 $6\times67.1=402.6$，与第 6 步一致。
+
+**习题.**
+
+- D1 5 次遍历、每次 67.1 MB 的字节与 1.5 TB/s 下的时间。
+- D1 上述内核数 5、提交 5 µs 的总时间。
+- D2 说明 fake 实现缺失与分解缺失各自阻断什么。
+- D2 可融合为 3 次遍历、提交 5 µs 时，相对 8 次遍历的加速比。
+- D3 给定不可融合算子数与单算子字节，写出额外遍历的时间下界。
+
+**习题答案.**
+
+1. $335.5$ MB，$223.7$ µs。检验：$5\times67.1$。
+2. $223.7+25=248.7$ µs。检验：加提交。
+3. fake 缺失阻断图捕获与形状推导；分解缺失阻断融合。检验：两类信息的作用点。
+4. $8$ 次 $536.8$ MB $357.9$ µs 加 $40$ µs 为 $397.9$ µs；$3$ 次 $201.3$ MB $134.2$ µs 加 $15$ µs 为 $149.2$ µs；比 $2.67$。检验：$397.9/149.2$。
+5. $2b\prod d_k n_{\text{extra}}/B_{\text{eff}}$。检验：字节除以带宽。
+
+引用资料：
+
+- PyTorch 2 论文（P45）：https://dl.acm.org/doi/10.1145/3620665.3640366 。用途：给出 Dynamo、AOTAutograd 与 Inductor 的职责划分。
+- PyTorch torch.compiler 文档（D95）：https://pytorch.org/docs/stable/torch.compiler.html 。用途：给出自定义算子与编译后端的衔接要求。
+
+## 第 5 章 序列化与部署边界
+
+### 5.1 模型序列化格式
+
+**定义.** 模型序列化（model serialization）指把参数、图结构与元数据写入文件的过程。`torch.save` 生成 zip 容器，内含 `data.pkl`（pickle 描述对象结构）、`data/` 下的张量数据块与 `version` 文件；`safetensors` 由头部 JSON 与连续数据区组成，头部记录每个张量的 dtype、shape 与偏移；TorchScript 归档包含代码与参数；ONNX 用 protobuf 描述图与初始值。文件大小由参数字节主导。
+
+**性质.**
+
+1. 文件字节等于各参数元素数乘其 dtype 字节之和，加元数据开销。
+2. pickle 反序列化可执行任意代码，加载不受信来源的文件有代码执行风险。
+3. `safetensors` 头部记录偏移，支持按张量惰性加载与内存映射。
+4. 元数据占比与层数、名称长度相关，远小于参数字节。
+5. 压缩降低文件体积，加载时增加解压的 CPU 时间。
+6. 量化改变 dtype，字节数随位宽线性下降。
+
+**公式.** 文件大小为
+
+$$
+S=\sum_{i}P_{i}b_{i}+O_{\text{meta}},
+$$
+
+其中 $P_i$ 为第 $i$ 个参数的元素数，$b_i$ 为每元素字节，$O_{\text{meta}}$ 为元数据。加载时间下界为 $T_{\text{load}}\ge S/B_{\text{read}}$。
+
+**计算.** $P=7\times10^{9}$、BF16 每元素 2 B，$S=14$ GB；元数据 1 MB，占比 $10^{6}/(1.4\times10^{10})=0.007\%$。
+
+**例题.** 7B 模型分别以 BF16、FP32、INT8 保存，求文件大小与 3 GB/s 顺序读带宽下的加载时间下界，并说明 `safetensors` 的头部开销。
+
+解：
+
+1. BF16：$7\times10^{9}\times2=1.4\times10^{10}$ B $=14$ GB，加载 $14/3=4.67$ s。
+2. FP32：$7\times10^{9}\times4=2.8\times10^{10}$ B $=28$ GB，加载 $9.33$ s。
+3. INT8：$7\times10^{9}\times1=7$ GB，加载 $2.33$ s。
+4. 头部为每个张量记录名称、dtype、shape 与偏移，7B 模型约数百个张量，头部约 1 MB。
+5. 头部占比 $10^{6}/(1.4\times10^{10})=0.007\%$。
+6. 采用惰性加载时只读取用到的张量，加载时间按实际读取字节下降。
+
+检验：$28/14=2$ 与位宽比 $32/16=2$ 一致；$14/7=2$ 与 $16/8=2$ 一致；$14/3=4.67$ s 的量纲为 GB 除以 GB/s。
+
+**习题.**
+
+- D1 13B 模型 BF16 的文件大小。
+- D1 上述文件在 2.5 GB/s 下的加载时间。
+- D2 7B 模型 BF16 转 INT4 的文件大小。
+- D2 说明 pickle 加载的风险来源。
+- D3 给定参数量、位宽与元数据，写出压缩率为 $r$ 时的文件大小与加载时间。
+
+**习题答案.**
+
+1. $26$ GB。检验：$13\times10^{9}\times2$。
+2. $10.4$ s。检验：$26/2.5$。
+3. $3.5$ GB。检验：$7\times10^{9}\times0.5$。
+4. pickle 在反序列化时按字节码构造对象，可调用任意函数。检验：反序列化机制。
+5. $S_c=(\sum P_i b_i+O_{\text{meta}})/r$，$T_c=S_c/B_{\text{read}}+T_{\text{decompress}}$。检验：压缩后字节除以带宽。
+
+引用资料：
+
+- PyTorch TorchScript（D71）：https://pytorch.org/docs/stable/jit.html 。用途：给出归档格式与序列化语义。
+- ONNX 规范（D86）：https://onnx.ai/onnx/ 。用途：给出图与初始值的 protobuf 结构。
+
+### 5.2 导出与图捕获
+
+**定义.** 导出（exporting）指把动态执行记录为静态图的过程。`torch.export` 位于 `torch/export/__init__.py`，产物为 `ExportedProgram`，包含图、参数与输入输出签名；`torch.jit.trace` 记录一次执行的实际算子序列，`torch.jit.script` 编译函数源码；ONNX 导出位于 `torch/onnx/__init__.py`，把图写为 ONNX protobuf。导出要求固定控制流、消除 Python 副作用，并以符号形状声明动态维。
+
+**性质.**
+
+1. 数据依赖控制流（分支条件取自张量值）无法直接导出，须转为图算子或展开。
+2. 形状变化触发守卫失败或重新编译，动态维用符号形状表达。
+3. Python 副作用（修改全局变量、文件写入）不进入图。
+4. 容器类型须静态化，变长列表与字典需转为固定结构。
+5. 导出的图不含自动微分层，反向由单独的前反向分离或运行时实现。
+6. `torch.jit.trace` 只记录实际走过的分支，未走到的分支丢失。
+
+**公式.** 形状特化的重编译次数为
+
+$$
+N_{\text{recompile}}=\prod_{i=1}^{d}v_{i},
+$$
+
+其中 $d$ 为参与特化的维数，$v_i$ 为该维不同取值的个数。导出总时间 $T_{\text{export}}=N_{\text{recompile}}\,t_{c}$。
+
+**计算.** $d=4$、$v_i=8$、$t_c=20$ s，$N=4096$，$T=81920$ s $=22.7$ h。
+
+**例题.** 一个模型的前向含 `if x.sum() > 0:` 分支，分支两侧的算子不同。判断能否直接用 `torch.export` 导出，给出两种处理方式与各自代价，并说明形状从 8 种批大小变化时的重编译量。
+
+解：
+
+1. 分支条件依赖张量的归约值，`torch.export` 无法把它转为静态图，直接导出报错。
+2. 方式一：用 `torch.cond` 把分支表达为图算子，两条分支都追踪并编译，图规模约加倍。
+3. 方式二：改写为无分支表达式，要求两种情况下数值等价，改写可能改变语义。
+4. `torch.cond` 的代价是两条分支的内核都生成，编译时间与显存占用上升。
+5. 批大小 8 种取值参与特化，$N_{\text{recompile}}=8$。
+6. 每份 20 s，编译 $160$ s；若同时特化 3 个维、各 8 种，则为 $8^{3}=512$ 份、$2.8$ h。
+
+检验：$8^{3}=512$，$512\times20=10240$ s $=2.84$ h；单维 8 份与例题第 6 步一致。
+
+**习题.**
+
+- D1 2 个维各 5 种取值的重编译次数。
+- D1 上述每次编译 15 s 的总编译时间。
+- D2 说明 `torch.jit.trace` 丢失分支的原因。
+- D2 列出导出前需消除的三类 Python 结构。
+- D3 给定维数与取值数，判断动态形状与特化的取舍条件。
+
+**习题答案.**
+
+1. 25。检验：$5^{2}$。
+2. 375 s。检验：$25\times15$。
+3. 追踪只记录执行路径，条件分支的另一侧未执行，因而未进入图。检验：追踪机制。
+4. 数据依赖分支、Python 副作用、变长容器。检验：导出约束。
+5. 设特化编译总时间 $N_{\text{spec}}t_c$，动态形状的单次执行增量 $m t$，执行次数 $N$，当 $N>N_{\text{spec}}t_c/(mt)$ 时动态更优。检验：两端时间相等解不等式。
+
+引用资料：
+
+- PyTorch TorchScript（D71）：https://pytorch.org/docs/stable/jit.html 。用途：给出追踪与脚本化的差异。
+- ONNX 规范（D86）：https://onnx.ai/onnx/ 。用途：给出导出图的算子集与形状声明。
+
+### 5.3 运行时与框架的边界
+
+**定义.** 部署运行时（inference runtime）指只执行前向的引擎，例如 ONNX Runtime、TensorRT、TorchScript 运行时与 AOTInductor 产出的产物。它不含自动微分引擎，算子集是训练框架的子集，显存只包含参数、激活、临时区与推理缓存。训练框架的运行时包含分发器、反向引擎、优化器与检查点逻辑。
+
+**性质.**
+
+1. 运行时无反向需求，不保存反向所需的中间张量。
+2. 无优化器状态，参数、梯度与主权重不共存。
+3. 融合更激进，权重可预打包，内核按固定形状特化。
+4. 精度策略固定，量化与低精度内核在导出时确定。
+5. 动态形状支持受限，形状范围须在导出时声明。
+6. 算子集与版本须匹配，训练框架新增的算子不一定在运行时中存在。
+
+**公式.** 推理显存为
+
+$$
+M_{\text{inf}}=M_{\text{param}}+M_{\text{act}}+M_{\text{ws}}+M_{\text{kv}},
+$$
+
+训练显存为
+
+$$
+M_{\text{train}}=M_{\text{inf}}+M_{\text{grad}}+M_{\text{opt}}+M_{\text{saved}},
+$$
+
+其中 $M_{\text{kv}}$ 为推理缓存，$M_{\text{saved}}$ 为反向保存的激活。
+
+**计算.** 7B BF16 参数 14 GB、单序列激活 1 GB、临时区 0.3 GB、KV 缓存 2 GB，$M_{\text{inf}}=17.3$ GB。
+
+**例题.** 同一 7B 模型以混合精度 Adam 训练，参数与梯度各 14 GB、FP32 主权重 28 GB、$m$ 与 $v$ 共 56 GB、保存激活 5.37 GB。求训练与推理的单卡显存、倍数与主要来源。
+
+解：
+
+1. 推理 $M_{\text{inf}}=14+1+0.3+2=17.3$ GB。
+2. 训练固定项 $14+14+28+56=112$ GB。
+3. 加保存激活 $112+5.37=117.4$ GB。
+4. 训练与推理的倍数 $117.4/17.3=6.8$。
+5. 主要来源为优化器状态 56 GB 与主权重 28 GB，两项合计 84 GB，占训练显存的 $84/117.4=71.6\%$。
+6. 推理侧主要来源为参数 14 GB，占 $14/17.3=80.9\%$，其余为缓存与临时区。
+
+检验：$14+14+28+56=112$，与 17 的每参数 16 B 结果一致；$112+5.37=117.37$，四舍五入 117.4。
+
+**习题.**
+
+- D1 3B 模型 BF16 推理参数显存。
+- D1 上述模型加 0.5 GB 激活、0.2 GB 临时区、0.8 GB 缓存的推理显存。
+- D2 说明推理运行时不需要优化器状态的原因。
+- D2 比较训练与推理的算子集差异来源。
+- D3 给定训练固定项、保存激活与推理显存，写出倍数与主要来源判据。
+
+**习题答案.**
+
+1. $6$ GB。检验：$3\times10^{9}\times2$。
+2. $7.5$ GB。检验：$6+0.5+0.2+0.8$。
+3. 推理只做前向，不更新参数，无需动量与主权重。检验：无参数更新。
+4. 推理无需反向算子、梯度累加与原地更新算子，且可替换为融合与量化版本。检验：功能集合。
+5. 倍数 $M_{\text{train}}/M_{\text{inf}}$；主要来源为占比最大的单项。检验：逐项比较。
+
+引用资料：
+
+- ONNX Runtime 文档（D87）：https://onnxruntime.ai/docs/ 。用途：给出执行提供者与图优化的运行时边界。
+- PyTorch torch.compiler 文档（D95）：https://pytorch.org/docs/stable/torch.compiler.html 。用途：给出 AOT 导出与运行时产物。
+
+## 学完应能完成的推导与分析
+
+1. 由单次调用的主机路径四段与算子数推导墙钟下界，判断主机受限或设备受限。
+2. 由形状、步长与偏移计算元素地址与存储跨度，判断连续布局与视图的共享关系。
+3. 由 NCHW 与 NHWC 的步长推导两种格式下的线性下标，给出重排的复制字节。
+4. 由键集合与优先级推导命中实现，写出从 API 到内核的完整分发链。
+5. 由流上的入队顺序与事件等待推导执行顺序，给出跨流重叠的上界。
+6. 由依赖计数推导反向引擎的入队时机与关键路径，比较单设备与多设备时间。
+7. 由生成源头文件与注册宏写出注册表条目字段，判断给定输入的命中键与回退路径。
+8. 由 profiler 事件序列区分前向、反向与隐式同步，计算观测开销与样本数下界。
+9. 由参数量、位宽与元数据推导序列化文件大小与加载时间，判断导出与运行时的边界。
+
+## 术语表
+
+| 中文名 | 英文名 | 定义所在节 |
+| --- | --- | --- |
+| 前端 API 层 | frontend API layer | 1.1 |
+| 绑定层 | binding layer | 1.1 |
+| C++ 核心层 | C++ core layer | 1.1 |
+| 算子实现层 | operator implementation layer | 1.1 |
+| 内核与后端层 | kernel and backend layer | 1.1 |
+| 张量元数据 | tensor metadata | 1.2 |
+| 存储 | storage | 1.2 |
+| 存储偏移 | storage offset | 1.2 |
+| 视图 | view | 1.2 |
+| 存储跨度 | storage span | 1.2 |
+| 连续布局 | contiguous layout | 1.3 |
+| 内存格式 | memory format | 1.3 |
+| 设备 | device | 1.4 |
+| 流 | stream | 1.4 |
+| 事件 | event | 1.4 |
+| 固定内存 | pinned memory | 1.4 |
+| 参数解析 | argument parsing | 2.1 |
+| 分发器 | dispatcher | 2.2 |
+| 分发键 | dispatch key | 2.2 |
+| 键集合 | key set | 2.2 |
+| 算子注册表 | operator registry | 2.2 |
+| 排除集 | exclude set | 2.2 |
+| 调度器 | scheduler | 2.3 |
+| 提交 | launch | 2.3 |
+| 队列深度 | queue depth | 2.3 |
+| 反向引擎 | autograd engine | 2.4 |
+| 依赖计数 | dependency count | 2.4 |
+| 就绪队列 | ready queue | 2.4 |
+| 入口定位 | entry localization | 3.1 |
+| 重载名 | overload name | 3.1 |
+| 注册宏 | registration macro | 3.2 |
+| 调用链追踪 | call-chain tracing | 3.3 |
+| 异步边界 | asynchronous boundary | 3.3 |
+| 观测开销 | observation overhead | 3.4 |
+| 自定义算子 | custom operator | 4.1 |
+| 自定义算子上下文 | custom operator context | 4.1 |
+| 绑定扩展 | binding extension | 4.2 |
+| 分解 | decomposition | 4.3 |
+| 不透明算子 | opaque operator | 4.3 |
+| 序列化 | serialization | 5.1 |
+| 惰性加载 | lazy loading | 5.1 |
+| 导出 | exporting | 5.2 |
+| 符号形状 | symbolic shape | 5.2 |
+| 部署运行时 | inference runtime | 5.3 |
+
+## 参考文献
+
+- **P16** PyTorch: An Imperative Style, High-Performance Deep Learning Library：https://arxiv.org/abs/1912.01703
+- **P45** PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation：https://dl.acm.org/doi/10.1145/3620665.3640366
+- **P07** TVM: An Automated End-to-End Optimizing Compiler for Deep Learning：https://arxiv.org/abs/1802.04799
+- **C01** PyTorch 源码仓库：https://github.com/pytorch/pytorch
+- **C16** pybind11：https://github.com/pybind/pybind11
+- **D32** pybind11 文档：https://pybind11.readthedocs.io/
+- **D66** PyTorch C++ 前端：https://pytorch.org/cppdocs/
+- **D71** PyTorch TorchScript：https://pytorch.org/docs/stable/jit.html
+- **D72** PyTorch 自定义算子与库注册：https://pytorch.org/docs/stable/library.html
+- **D77** PyTorch Profiler：https://pytorch.org/docs/stable/profiler.html
+- **D86** ONNX 规范：https://onnx.ai/onnx/
+- **D87** ONNX Runtime 文档：https://onnxruntime.ai/docs/
+- **D95** PyTorch torch.compiler 文档：https://pytorch.org/docs/stable/torch.compiler.html

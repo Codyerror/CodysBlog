@@ -9,6 +9,11 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
+.chrome-profile-tmp
+.npm-cache-local
+Draft
+.tmp-cdp-*.mjs
+*.log
 
 # testing
 /coverage
